@@ -285,6 +285,7 @@ $('signout').addEventListener('click', async () => {
 
 // ---------- data ----------
 let stats = null;
+let store = {};
 let period = 30;
 function state(title, text) {
   $('view').hidden = true; $('state').hidden = false; $('state').textContent = '';
@@ -297,7 +298,11 @@ async function load() {
   showApp();
   $('view').classList.add('stale');
   try {
-    stats = await post('/rest/v1/rpc/admin_stats', {}, token);
+    // Store totals come from their own function; without it the page still works.
+    [stats, store] = await Promise.all([
+      post('/rest/v1/rpc/admin_stats', {}, token),
+      post('/rest/v1/rpc/admin_store', {}, token).catch(() => ({})),
+    ]);
   } catch (e) {
     $('view').classList.remove('stale');
     if (e.status === 401) { session.clear(); return gate('email', 'La sesión venció. Entra de nuevo.'); }
@@ -358,7 +363,7 @@ function render() {
     return el('div', { className: 'delta ' + cls }, el('b', {}, txt), ` vs. los ${label} anteriores`);
   };
   const tile = (name, value, deltaEl, note, series) => {
-    const c = el('div', { className: 'card' }, el('div', { className: 'label' }, name), el('div', { className: 'value' }, fmt(value)), deltaEl, note && el('div', { className: 'note' }, note));
+    const c = el('div', { className: 'card' }, el('div', { className: 'label' }, name), el('div', { className: 'value' }, typeof value === 'number' ? fmt(value) : value), deltaEl, note && el('div', { className: 'note' }, note));
     if (series) spark(c, series);
     return c;
   };
@@ -367,6 +372,17 @@ function render() {
   const act = s.active[P], actAll = act.ios + act.android;
   const signups = sum(cur(s.signups)), reports = sum(cur(s.reports));
   const t = s.totals;
+
+  // What only the stores know: every download since launch.
+  const storeTile = (name, d) => {
+    const c = d
+      ? tile(`${name} · descargas desde el lanzamiento`, d.downloads, el('div', { className: 'delta' }, `Dato oficial de la tienda, al ${day(d.through)}`),
+          d.redownloads ? `Aparte, ${fmt(d.redownloads)} descargas repetidas de quien ya la había tenido` : null)
+      : tile(`${name} · descargas desde el lanzamiento`, '–', el('div', { className: 'delta' }, 'Pendiente de conectar con la tienda'), null);
+    c.classList.add('half');
+    return c;
+  };
+  const stores = [storeTile('App Store', store.ios), storeTile('Google Play', store.android)];
 
   const hero = el('div', { className: 'card hero' },
     el('div', { className: 'label' }, `Dispositivos nuevos · últimos ${label}`),
@@ -381,7 +397,7 @@ function render() {
     el('div', { className: 'today' }, el('div', { className: 'label' }, 'Hoy, hasta ahora'), el('div', { className: 'trio' },
       ...[[s.new_ios[n - 1] + s.new_android[n - 1], 'dispositivos nuevos'], [s.active[1].ios + s.active[1].android, 'activos'], [s.signups[n - 1], 'cuentas nuevas']]
         .map(([v, name]) => el('div', {}, el('b', {}, fmt(v)), el('span', {}, name))))),
-    el('div', { className: 'note' }, `Teléfonos que abrieron la app por primera vez. ${sinceText} Los primeros días cuentan también a quien ya la tenía instalada. Las descargas oficiales de App Store y Google Play se agregan después.`));
+    el('div', { className: 'note' }, `Teléfonos que abrieron la app por primera vez. ${sinceText} Los primeros días cuentan también a quien ya la tenía instalada. No son descargas de tienda: esas están arriba.`));
 
   const tiles = el('div', { className: 'tiles' },
     tile('Dispositivos activos', actAll, delta(actAll, act.prev, opensPrev),
@@ -459,7 +475,7 @@ function render() {
 
   const grid = $('grid');
   grid.textContent = '';
-  grid.append(hero, tiles, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
+  grid.append(...stores, hero, tiles, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
   cards.forEach((c) => c.draw());
 
   const last = s.health.last_ingest, fresh = last && Date.now() - new Date(last) < 13 * 36e5;
