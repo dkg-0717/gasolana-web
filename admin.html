@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel · Gasolana</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0E14">
+<!-- Nothing loads from third parties: the page talks to the project's Supabase and nowhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://syhltfokuuabypyyyvzq.supabase.co; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'self'">
+<link rel="icon" href="img/icon.png">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0A0E14; --surface: #121821; --elevated: #1A222D; --outline: #2A3544;
+    --fg: #F4F6F8; --secondary: #9AA8B8; --muted: #5C6B7A;
+    --accent: #39FF14; --accent-dim: #2BC410; --bad: #FF7A70;
+    /* Chart colors, checked with the dataviz validator against --surface. */
+    --ios: #3987e5; --android: #22B30F; --accounts: #9085e9; --reports: #e0602c;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 56px; }
+
+  /* Sign-in */
+  .gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .gate form { width: min(380px, 100%); border: 1px solid var(--outline); background: var(--surface); border-radius: 20px; padding: 28px; }
+  .gate img { width: 48px; height: 48px; border-radius: 12px; display: block; }
+  .gate h1 { font-size: 22px; letter-spacing: -.02em; margin: 16px 0 4px; }
+  .gate p { color: var(--secondary); margin: 0 0 18px; font-size: 14px; }
+  .gate label { display: block; font-size: 13px; color: var(--secondary); margin-bottom: 6px; }
+  .gate input { width: 100%; background: var(--bg); border: 1px solid var(--outline); border-radius: 12px; color: var(--fg);
+                padding: 12px 14px; font: inherit; font-size: 16px; line-height: 22px; }
+  .gate input:focus { outline: none; border-color: var(--accent-dim); }
+  .gate input.code { font-size: 22px; line-height: 28px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+  .primary { width: 100%; margin-top: 14px; background: var(--accent); color: #06240A; border: 0; border-radius: 12px; padding: 12px; font-weight: 700; }
+  .primary:disabled { opacity: .5; cursor: default; }
+  .link { background: none; border: 0; padding: 0; color: var(--secondary); font-size: 13px; text-decoration: underline; }
+  .gate .row { display: flex; justify-content: space-between; margin-top: 14px; }
+  .msg { font-size: 13px; margin: 12px 0 0; min-height: 20px; color: var(--secondary); }
+  .msg.err { color: var(--bad); }
+
+  /* Shell */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0 6px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--fg); text-decoration: none; }
+  .brand img { width: 34px; height: 34px; border-radius: 9px; }
+  .brand span { font-weight: 500; font-size: 12px; color: var(--secondary); border: 1px solid var(--outline); background: var(--elevated); border-radius: 999px; padding: 2px 10px; }
+  .tools { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 13px; }
+  .ghost { background: var(--surface); border: 1px solid var(--outline); border-radius: 10px; padding: 6px 12px; font-size: 13px; color: var(--secondary); }
+  .ghost:hover { color: var(--fg); border-color: var(--secondary); }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 14px 0 18px; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--outline); border-radius: 12px; padding: 3px; }
+  .seg button { background: none; border: 0; border-radius: 9px; padding: 6px 14px; font-size: 13px; color: var(--secondary); }
+  .seg button[aria-pressed="true"] { background: var(--elevated); color: var(--fg); box-shadow: 0 0 0 1px var(--outline) inset; }
+  .health { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary); }
+  .health i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .health.down i { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+  #view { transition: opacity .15s; }
+  #view.stale { opacity: .45; }
+  .card { border: 1px solid var(--outline); background: var(--surface); border-radius: 18px; padding: 18px 20px; min-width: 0; }
+  .hero { grid-column: span 5; display: flex; flex-direction: column; }
+  .tiles { grid-column: span 7; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .half { grid-column: span 6; }
+  h2 { grid-column: 1 / -1; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 0; }
+
+  .label { font-size: 13px; color: var(--secondary); }
+  .big { font-size: 60px; line-height: 1.05; font-weight: 700; letter-spacing: -.03em; margin: 6px 0 4px; }
+  .value { font-size: 30px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; margin: 4px 0 2px; }
+  .delta { font-size: 13px; color: var(--secondary); }
+  .delta.up b { color: var(--accent); } .delta.down b { color: var(--bad); }
+  .delta b { font-weight: 600; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .split { display: flex; gap: 2px; height: 8px; margin: 18px 0 10px; }
+  .split i { border-radius: 999px; min-width: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--secondary); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i, .tip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .legend b { color: var(--fg); font-weight: 600; }
+  .today { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--outline); }
+  .trio { display: flex; gap: 32px; margin-top: 6px; }
+  .trio b { display: block; font-size: 24px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em; }
+  .trio span { font-size: 12px; color: var(--secondary); }
+  .hero .note { margin-top: auto; padding-top: 16px; }
+  .spark { display: block; width: 100%; height: 30px; margin-top: 10px; }
+
+  .chead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px; }
+  .chead h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .chead p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .chead .right { display: flex; align-items: center; gap: 14px; }
+  .plot svg { display: block; outline-offset: 4px; border-radius: 6px; touch-action: pan-y; }
+  .plot .grid-line { stroke: var(--outline); stroke-width: 1; opacity: .6; }
+  .plot .axis { stroke: var(--outline); stroke-width: 1; }
+  .plot text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .plot text.end { fill: var(--fg); font-size: 12px; font-weight: 600; }
+  .empty { height: 220px; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+  .tablewrap { max-height: 240px; overflow: auto; margin-top: 8px; padding-right: 14px; border-top: 1px solid var(--outline); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); padding: 8px 0; position: sticky; top: 0; background: var(--surface); }
+  td { padding: 9px 0; border-top: 1px solid var(--outline); color: var(--secondary); }
+  td:first-child { color: var(--fg); }
+  th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; padding-left: 12px; }
+  .meter { display: inline-block; vertical-align: middle; width: 56px; height: 4px; border-radius: 999px; background: var(--outline); margin-left: 8px; overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 999px; background: var(--secondary); }
+  dl { margin: 0; display: grid; grid-template-columns: 1fr auto; font-size: 13px; }
+  dt, dd { margin: 0; padding: 9px 0; border-top: 1px solid var(--outline); }
+  dt { color: var(--secondary); } dd { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  dl > :nth-child(-n+2) { border-top: 0; }
+
+  .tip { position: fixed; z-index: 10; pointer-events: none; background: var(--elevated); border: 1px solid var(--outline); border-radius: 12px;
+         padding: 10px 12px; font-size: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.5); min-width: 150px; }
+  .tip strong { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .tip div { display: flex; align-items: center; gap: 8px; color: var(--secondary); padding: 1px 0; }
+  .tip div b { margin-left: auto; padding-left: 16px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .tip .sum { border-top: 1px solid var(--outline); margin-top: 5px; padding-top: 5px; }
+  .state { border: 1px solid var(--outline); background: var(--surface); border-radius: 18px; padding: 28px; text-align: center; color: var(--secondary); margin-top: 20px; }
+  .state b { display: block; color: var(--fg); font-size: 17px; margin-bottom: 6px; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 900px) {
+    .hero, .tiles, .half { grid-column: 1 / -1; }
+    .big { font-size: 52px; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 0 14px 40px; }
+    .card { padding: 16px; }
+    .value { font-size: 26px; }
+    .tools .when { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<main class="gate" id="gate" hidden>
+  <form id="signin" novalidate>
+    <img src="img/icon.png" alt="" width="48" height="48">
+    <h1>Panel de Gasolana</h1>
+    <p id="gate-lead">Entra con el correo de tu cuenta de la app. Te mandamos un código.</p>
+    <div id="step-email">
+      <label for="email">Correo</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required>
+      <button class="primary" type="submit">Enviar código</button>
+    </div>
+    <div id="step-code" hidden>
+      <label for="code">Código</label>
+      <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+      <button class="primary" type="submit">Entrar</button>
+      <div class="row">
+        <button class="link" type="button" id="resend">Enviar otro código</button>
+        <button class="link" type="button" id="back">Cambiar correo</button>
+      </div>
+    </div>
+    <p class="msg" id="gate-msg" role="status"></p>
+  </form>
+</main>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <a class="brand" href="/"><img src="img/icon.png" alt="" width="34" height="34">Gasolana <span>Panel</span></a>
+    <div class="tools">
+      <span class="when" id="when"></span>
+      <button class="ghost" id="refresh" type="button">Actualizar</button>
+      <button class="ghost" id="signout" type="button">Salir</button>
+    </div>
+  </header>
+
+  <div class="state" id="state" hidden></div>
+
+  <div id="view" hidden>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Periodo">
+        <button type="button" data-p="7">7 días</button>
+        <button type="button" data-p="30">30 días</button>
+        <button type="button" data-p="91">3 meses</button>
+      </div>
+      <span class="health" id="health"><i></i><span></span></span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <footer id="foot"></footer>
+  </div>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+
+<script>
+'use strict';
+// Public by design, same key the app ships: what it may read is decided by
+// row-level security, and admin_stats() answers only to the owner's account.
+const API = 'https://syhltfokuuabypyyyvzq.supabase.co';
+const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN5aGx0Zm9rdXVhYnlweXl5dnpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzMTgxNzAsImV4cCI6MjA5OTg5NDE3MH0.usaSNGJYyx5bONlW9mgDy6LC3c2_zgJxeXb7gLBblJI';
+const C = { ios: '#3987e5', android: '#22B30F', accounts: '#9085e9', reports: '#e0602c' };
+const $ = (id) => document.getElementById(id);
+
+// ---------- session ----------
+const session = {
+  get() { try { return JSON.parse(localStorage.getItem('gasolana-admin')); } catch { return null; } },
+  set(s) {
+    localStorage.setItem('gasolana-admin', JSON.stringify({
+      access_token: s.access_token, refresh_token: s.refresh_token,
+      expires_at: s.expires_at || Math.floor(Date.now() / 1000) + s.expires_in,
+    }));
+  },
+  clear() { localStorage.removeItem('gasolana-admin'); },
+};
+
+async function post(path, body, token) {
+  const res = await fetch(API + path, {
+    method: 'POST',
+    headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: JSON.stringify(body || {}),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw Object.assign(new Error('request failed'), { status: res.status, code: json && json.code });
+  return json;
+}
+
+async function accessToken() {
+  let s = session.get();
+  if (!s) return null;
+  if (s.expires_at * 1000 - Date.now() < 60000) {
+    try {
+      s = await post('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh_token });
+      session.set(s);
+    } catch (e) {
+      if (!e.status) throw e; // offline: keep the session, the caller shows the error
+      session.clear();
+      return null;
+    }
+  }
+  return s.access_token;
+}
+
+// ---------- sign-in ----------
+let email = '';
+function gate(step, msg, err) {
+  $('app').hidden = true; $('gate').hidden = false;
+  $('step-email').hidden = step !== 'email'; $('step-code').hidden = step !== 'code';
+  $('gate-msg').textContent = msg || ''; $('gate-msg').className = 'msg' + (err ? ' err' : '');
+  $(step === 'email' ? 'email' : 'code').focus();
+}
+async function sendCode() {
+  try {
+    await post('/auth/v1/otp', { email, create_user: false });
+  } catch (e) {
+    if (e.status === 429) return gate('email', 'Espera un minuto antes de pedir otro código.', true);
+    if (!e.status) return gate('email', 'Sin conexión. Intenta de nuevo.', true);
+    // Any other answer (unknown address included) looks the same on purpose.
+  }
+  $('code').value = '';
+  gate('code', 'Si ese correo tiene cuenta, ya le llegó un código.');
+}
+$('signin').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const btns = ev.target.querySelectorAll('.primary');
+  btns.forEach((b) => (b.disabled = true));
+  if (!$('step-email').hidden) {
+    email = $('email').value.trim().toLowerCase();
+    if (email.includes('@')) await sendCode(); else gate('email', 'Escribe tu correo.', true);
+  } else {
+    try {
+      session.set(await post('/auth/v1/verify', { type: 'email', email, token: $('code').value.trim() }));
+      load();
+    } catch (e) {
+      gate('code', e.status ? 'Código incorrecto o vencido. Pide uno nuevo.' : 'Sin conexión. Intenta de nuevo.', true);
+    }
+  }
+  btns.forEach((b) => (b.disabled = false));
+});
+$('resend').addEventListener('click', sendCode);
+$('back').addEventListener('click', () => gate('email'));
+$('signout').addEventListener('click', async () => {
+  const s = session.get();
+  session.clear();
+  if (s) post('/auth/v1/logout', {}, s.access_token).catch(() => {});
+  stats = null;
+  gate('email');
+});
+
+// ---------- data ----------
+let stats = null;
+let period = 30;
+function state(title, text) {
+  $('view').hidden = true; $('state').hidden = false; $('state').textContent = '';
+  $('state').append(el('b', {}, title), text);
+}
+async function load() {
+  let token;
+  try { token = await accessToken(); } catch { token = null; if (session.get()) { showApp(); return state('Sin conexión', 'No se pudo renovar la sesión. Toca Actualizar para intentar de nuevo.'); } }
+  if (!token) return gate('email');
+  showApp();
+  $('view').classList.add('stale');
+  try {
+    stats = await post('/rest/v1/rpc/admin_stats', {}, token);
+  } catch (e) {
+    $('view').classList.remove('stale');
+    if (e.status === 401) { session.clear(); return gate('email', 'La sesión venció. Entra de nuevo.'); }
+    if (e.status === 403 || e.code === '42501') return state('Esta cuenta no tiene acceso', 'El panel solo responde a la cuenta del dueño. Sal y entra con ese correo.');
+    if (e.status === 404) return state('El panel aún no está activado', 'Falta aplicar la migración 0078 en la base de datos.');
+    return state('No se pudieron cargar los datos', 'Revisa tu conexión y toca Actualizar.');
+  }
+  $('state').hidden = true; $('view').hidden = false; $('view').classList.remove('stale');
+  render();
+}
+function showApp() { $('gate').hidden = true; $('app').hidden = false; }
+$('refresh').addEventListener('click', load);
+document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { period = +b.dataset.p; render(); }));
+
+// ---------- helpers ----------
+const nf = new Intl.NumberFormat('es-MX');
+const fmt = (n) => nf.format(n);
+const dayFmt = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const day = (iso) => dayFmt.format(new Date(iso + 'T00:00:00Z')).replace('.', '');
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '–');
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) k === 'style' ? (e.style.cssText = props[k]) : k in e ? (e[k] = props[k]) : e.setAttribute(k, props[k]);
+  e.append(...kids.filter((k) => k != null));
+  return e;
+}
+function svg(tag, attrs, parent) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const dot = (color) => el('i', { style: 'background:' + color });
+const ago = (iso) => {
+  const h = (Date.now() - new Date(iso)) / 36e5;
+  return h < 1 ? 'hace menos de una hora' : h < 48 ? `hace ${Math.round(h)} h` : `hace ${Math.round(h / 24)} días`;
+};
+
+// ---------- render ----------
+function render() {
+  const s = stats, n = s.days.length, P = period;
+  const cur = (a) => a.slice(n - P), prev = (a) => a.slice(n - 2 * P, n - P);
+  const label = P === 7 ? '7 días' : P === 30 ? '30 días' : '3 meses';
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === P)));
+
+  // The opens log started mid-November: before that there is nothing to compare with.
+  const since = s.opens_since ? s.opens_since.slice(0, 10) : null;
+  const sinceIdx = since ? Math.max(0, s.days.findIndex((d) => d >= since)) : n;
+  const opensPrev = since && s.days[n - 2 * P] >= since;
+  const sinceText = since ? `Medido desde el ${day(since)}.` : 'Aún no hay aperturas registradas.';
+
+  const delta = (now, before, ok) => {
+    if (!ok) return el('div', { className: 'delta' }, 'Sin periodo anterior para comparar');
+    const d = now - before;
+    const cls = d > 0 ? 'up' : d < 0 ? 'down' : '';
+    const txt = d === 0 ? '= igual' : `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}${before ? ` (${pct(Math.abs(d), before)})` : ''}`;
+    return el('div', { className: 'delta ' + cls }, el('b', {}, txt), ` vs. los ${label} anteriores`);
+  };
+  const tile = (name, value, deltaEl, note, series) => {
+    const c = el('div', { className: 'card' }, el('div', { className: 'label' }, name), el('div', { className: 'value' }, fmt(value)), deltaEl, note && el('div', { className: 'note' }, note));
+    if (series) spark(c, series);
+    return c;
+  };
+
+  const newIos = sum(cur(s.new_ios)), newAnd = sum(cur(s.new_android)), newAll = newIos + newAnd;
+  const act = s.active[P], actAll = act.ios + act.android;
+  const signups = sum(cur(s.signups)), reports = sum(cur(s.reports));
+  const t = s.totals;
+
+  const hero = el('div', { className: 'card hero' },
+    el('div', { className: 'label' }, `Dispositivos nuevos · últimos ${label}`),
+    el('div', { className: 'big' }, fmt(newAll)),
+    delta(newAll, sum(prev(s.new_ios)) + sum(prev(s.new_android)), opensPrev),
+    newAll ? el('div', { className: 'split', role: 'img', 'aria-label': `iPhone ${newIos}, Android ${newAnd}` },
+      newIos ? el('i', { style: `background:${C.ios};flex:${newIos}` }) : null,
+      newAnd ? el('i', { style: `background:${C.android};flex:${newAnd}` }) : null) : null,
+    el('div', { className: 'legend' },
+      el('span', {}, dot(C.ios), 'iPhone ', el('b', {}, fmt(newIos)), newAll ? pct(newIos, newAll) : ''),
+      el('span', {}, dot(C.android), 'Android ', el('b', {}, fmt(newAnd)), newAll ? pct(newAnd, newAll) : '')),
+    el('div', { className: 'today' }, el('div', { className: 'label' }, 'Hoy, hasta ahora'), el('div', { className: 'trio' },
+      ...[[s.new_ios[n - 1] + s.new_android[n - 1], 'dispositivos nuevos'], [s.active[1].ios + s.active[1].android, 'activos'], [s.signups[n - 1], 'cuentas nuevas']]
+        .map(([v, name]) => el('div', {}, el('b', {}, fmt(v)), el('span', {}, name))))),
+    el('div', { className: 'note' }, `Teléfonos que abrieron la app por primera vez. ${sinceText} Los primeros días cuentan también a quien ya la tenía instalada. Las descargas oficiales de App Store y Google Play se agregan después.`));
+
+  const tiles = el('div', { className: 'tiles' },
+    tile('Dispositivos activos', actAll, delta(actAll, act.prev, opensPrev),
+      `iPhone ${fmt(act.ios)} · Android ${fmt(act.android)}${actAll ? ` · ${pct(act.signed_in, actAll)} con sesión` : ''}`,
+      cur(s.active_ios).map((v, i) => v + cur(s.active_android)[i])),
+    tile('Cuentas nuevas', signups, delta(signups, sum(prev(s.signups)), true), `${fmt(t.users)} cuentas en total`, cur(s.signups)),
+    tile('Suscriptores Pro', t.paying, el('div', { className: 'delta' }, t.paying ? `${pct(t.paying, t.users)} de las cuentas` : 'Nadie paga todavía'),
+      t.comped ? `Sin contar ${t.comped} de cortesía (tu cuenta)` : null),
+    tile('Precios reportados', reports, delta(reports, sum(prev(s.reports)), true),
+      t.reports_pending ? `${fmt(t.reports_pending)} esperando confirmación` : 'Ninguno esperando confirmación', cur(s.reports)));
+
+  // Columns go weekly on the long window: 91 daily bars are noise.
+  const weekly = P === 91;
+  const buckets = (a) => {
+    const w = cur(a);
+    return weekly ? Array.from({ length: 13 }, (_, i) => sum(w.slice(i * 7, i * 7 + 7))) : w;
+  };
+  const days = cur(s.days);
+  const colLabels = weekly ? Array.from({ length: 13 }, (_, i) => day(days[i * 7])) : days.map(day);
+  const colTips = weekly ? Array.from({ length: 13 }, (_, i) => `${day(days[i * 7])} – ${day(days[i * 7 + 6])}`) : days.map((d, i) => day(d) + (i === days.length - 1 ? ' · hoy, día en curso' : ''));
+  const per = weekly ? 'por semana' : 'por día';
+  const dayTips = days.map((d, i) => day(d) + (i === days.length - 1 ? ' · hoy, día en curso' : ''));
+
+  const cards = [
+    chartCard('Dispositivos nuevos', `Primera vez que abren la app, ${per}`, {
+      type: 'cols', labels: colLabels, tips: colTips, partial: !weekly,
+      series: [{ name: 'iPhone', color: C.ios, values: buckets(s.new_ios) }, { name: 'Android', color: C.android, values: buckets(s.new_android) }],
+    }),
+    chartCard('Dispositivos activos', 'Abrieron la app ese día', {
+      type: 'lines', labels: days.map(day), tips: dayTips, from: Math.max(0, sinceIdx - (n - P)),
+      series: [{ name: 'iPhone', color: C.ios, values: cur(s.active_ios) }, { name: 'Android', color: C.android, values: cur(s.active_android) }],
+    }),
+    chartCard('Cuentas nuevas', `Registros en la app, ${per}`, {
+      type: 'cols', labels: colLabels, tips: colTips, partial: !weekly, series: [{ name: 'Cuentas', color: C.accounts, values: buckets(s.signups) }],
+    }),
+    chartCard('Precios reportados', `Publicados por usuarios desde la bomba, ${per}`, {
+      type: 'cols', labels: colLabels, tips: colTips, partial: !weekly, series: [{ name: 'Precios', color: C.reports, values: buckets(s.reports) }],
+    }),
+  ];
+
+  // Pushes: what left against what was opened from a push.
+  const from = days[0];
+  const sent = {}, opened = {};
+  for (const [d, k, v] of s.pushes) if (d >= from) sent[k] = (sent[k] || 0) + v;
+  for (const [d, k, v] of s.opens_by_source) if (d >= from) opened[k] = (opened[k] || 0) + v;
+  const names = { price: 'Alerta de precio', weekly: 'La más barata de la semana', report: 'Tu reporte se publicó', fillup: 'Recordatorio de carga', contingency: 'Contingencia ambiental', owner: 'Avisos para ti' };
+  const kinds = [...new Set([...Object.keys(sent), ...Object.keys(opened)])].filter((k) => k !== 'direct').sort((a, b) => (sent[b] || 0) - (sent[a] || 0));
+  const allOpens = sum(Object.values(opened));
+  const pushTable = el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, 'Notificación'), el('th', { className: 'n' }, 'Enviadas'), el('th', { className: 'n' }, 'Abiertas'), el('th', { className: 'n' }, 'Tasa'))),
+    el('tbody', {}, ...kinds.map((k) => {
+      const rate = sent[k] ? Math.min(1, (opened[k] || 0) / sent[k]) : null;
+      return el('tr', {}, el('td', {}, names[k] || k), el('td', { className: 'n' }, sent[k] ? fmt(sent[k]) : '–'), el('td', { className: 'n' }, fmt(opened[k] || 0)),
+        el('td', { className: 'n' }, rate == null ? '–' : Math.round(rate * 100) + '%', rate == null ? null : el('span', { className: 'meter' }, el('i', { style: `width:${rate * 100}%` }))));
+    })));
+  const pushCard = el('div', { className: 'card half' },
+    el('div', { className: 'chead' }, el('div', {}, el('h3', {}, 'Notificaciones'), el('p', {}, `Últimos ${label} · «Tu reporte se publicó» no registra envíos`))),
+    kinds.length ? pushTable : el('div', { className: 'empty', style: 'height:120px' }, 'Sin notificaciones en este periodo'),
+    el('div', { className: 'note' }, allOpens ? `${pct(opened.direct || 0, allOpens)} de las ${fmt(allOpens)} aperturas fueron directas, sin notificación.` : sinceText));
+
+  const row = (k, v) => [el('dt', {}, k), el('dd', {}, v)];
+  const totals = el('div', { className: 'card half' },
+    el('div', { className: 'chead' }, el('div', {}, el('h3', {}, 'Totales'), el('p', {}, 'Desde el inicio'))),
+    el('dl', {},
+      ...row('Cuentas registradas', fmt(t.users)),
+      ...row('Con notificaciones activas', `${fmt(t.push_users)} · ${pct(t.push_users, t.users)}`),
+      ...row('Suscriptores Pro de pago', fmt(t.paying)),
+      ...row('Dispositivos vistos · iPhone', fmt(t.installs_ios)),
+      ...row('Dispositivos vistos · Android', fmt(t.installs_android)),
+      ...row('Precios publicados por usuarios', `${fmt(t.reports)} · ${fmt(t.reporters)} personas`),
+      ...row('Cargas de gasolina registradas', fmt(t.fillups)),
+      ...row('Reportes de cargadores', fmt(t.ev_reports)),
+      ...row('Gasolineras en la app', fmt(s.health.stations)),
+      ...row('Cargadores en la app', fmt(s.health.ev_stations))));
+
+  const grid = $('grid');
+  grid.textContent = '';
+  grid.append(hero, tiles, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
+  cards.forEach((c) => c.draw());
+
+  const last = s.health.last_ingest, fresh = last && Date.now() - new Date(last) < 13 * 36e5;
+  $('health').className = 'health' + (fresh ? '' : ' down');
+  $('health').lastElementChild.textContent = last ? `${fresh ? 'Precios de la CNE al día' : 'La carga de precios está detenida'} · verificados ${ago(last)}` : 'Sin precios verificados';
+  $('when').textContent = 'Actualizado ' + new Date(s.generated_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  $('foot').textContent = 'Los días son días de la Ciudad de México. Las cifras de dispositivos vienen del registro de aperturas de la app; no identifican a nadie.';
+}
+
+// 12-ish point trend under a tile: quiet line, the latest point marked.
+function spark(card, values) {
+  const W = 200, H = 30, max = Math.max(1, ...values), n = values.length;
+  const s = svg('svg', { class: 'spark', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, card);
+  const x = (i) => 3 + (i * (W - 6)) / (n - 1), y = (v) => H - 4 - (v / max) * (H - 8);
+  svg('polyline', { points: values.map((v, i) => `${x(i)},${y(v)}`).join(' '), fill: 'none', stroke: '#5C6B7A', 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }, s);
+  svg('circle', { cx: x(n - 1), cy: y(values[n - 1]), r: 2.5, fill: '#F4F6F8' }, s);
+}
+
+function chartCard(title, sub, o) {
+  const plot = el('div', { className: 'plot' });
+  const tableWrap = el('div', { className: 'tablewrap', hidden: true });
+  const toggle = el('button', { className: 'link', type: 'button' }, 'Ver tabla');
+  toggle.addEventListener('click', () => {
+    tableWrap.hidden = !tableWrap.hidden;
+    toggle.textContent = tableWrap.hidden ? 'Ver tabla' : 'Ocultar tabla';
+    if (!tableWrap.hidden && !tableWrap.firstChild) {
+      tableWrap.append(el('table', {},
+        el('thead', {}, el('tr', {}, el('th', {}, 'Fecha'), ...o.series.map((s) => el('th', { className: 'n' }, s.name)))),
+        el('tbody', {}, ...o.tips.map((t, i) => el('tr', {}, el('td', {}, t), ...o.series.map((s) => el('td', { className: 'n' }, fmt(s.values[i]))))).reverse())));
+    }
+  });
+  const legend = o.series.length > 1 ? el('div', { className: 'legend' }, ...o.series.map((s) => el('span', {}, dot(s.color), s.name))) : null;
+  const card = el('div', { className: 'card half' },
+    el('div', { className: 'chead' }, el('div', {}, el('h3', {}, title), el('p', {}, sub)), el('div', { className: 'right' }, legend, toggle)),
+    plot, tableWrap);
+  card.draw = () => drawChart(plot, { ...o, title });
+  return card;
+}
+
+function niceStep(max) {
+  const raw = max / 4, pow = 10 ** Math.floor(Math.log10(raw));
+  return Math.max(1, [1, 2, 5, 10].map((k) => k * pow).find((v) => v >= raw));
+}
+
+function drawChart(host, o) {
+  host.textContent = '';
+  const n = o.labels.length, cols = o.type === 'cols', first = o.from || 0;
+  const total = (i) => sum(o.series.map((s) => s.values[i]));
+  const max = Math.max(...o.labels.map((_, i) => (cols ? total(i) : Math.max(...o.series.map((s) => s.values[i])))));
+  if (!max) return host.append(el('div', { className: 'empty' }, 'Sin datos en este periodo'));
+
+  const W = host.clientWidth, H = 220, m = { l: 38, r: cols ? 6 : 40, t: 12, b: 24 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const step = niceStep(max), top = Math.ceil(max / step) * step;
+  const y = (v) => m.t + ph - (v / top) * ph;
+  const band = pw / n;
+  const x = (i) => (cols ? m.l + band * (i + 0.5) : m.l + (pw * i) / (n - 1));
+  const root = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img',
+    'aria-label': `${o.title}. ${o.series.map((s) => `${s.name}: ${fmt(sum(s.values))}`).join(', ')}. Usa las flechas para recorrer los valores.` }, host);
+
+  const hi = svg('rect', { y: m.t, height: ph, fill: 'rgba(255,255,255,.05)', rx: 4, visibility: 'hidden' }, root);
+  for (let v = 0; v <= top; v += step) {
+    svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v ? 'grid-line' : 'axis' }, root);
+    svg('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, root).textContent = fmt(v);
+  }
+  const every = Math.ceil(n / Math.max(2, Math.floor(pw / 64)));
+  for (let i = n - 1; i >= 0; i -= every) {
+    const lastCol = cols && i === n - 1;
+    svg('text', { x: lastCol ? W - m.r : x(i), y: H - 6, 'text-anchor': lastCol ? 'end' : 'middle' }, root).textContent = o.labels[i];
+  }
+
+  let cross, dots = [];
+  if (cols) {
+    const bw = Math.max(1, Math.min(24, band - (band > 5 ? 2 : 0.5)));
+    for (let i = 0; i < n; i++) {
+      const live = o.series.filter((s) => s.values[i] > 0);
+      let acc = 0;
+      live.forEach((s, k) => {
+        const yBot = y(acc) - (k ? 2 : 0);
+        const yTop = Math.min(y(acc + s.values[i]), yBot - 1);
+        acc += s.values[i];
+        const x0 = x(i) - bw / 2, r = k === live.length - 1 ? Math.min(4, bw / 2, yBot - yTop) : 0;
+        svg('path', { fill: s.color, opacity: o.partial && i === n - 1 ? 0.45 : 1, d: `M${x0},${yBot}V${yTop + r}Q${x0},${yTop} ${x0 + r},${yTop}H${x0 + bw - r}Q${x0 + bw},${yTop} ${x0 + bw},${yTop + r}V${yBot}Z` }, root);
+      });
+    }
+  } else {
+    cross = svg('line', { y1: m.t, y2: m.t + ph, stroke: '#5C6B7A', 'stroke-width': 1, visibility: 'hidden' }, root);
+    const ends = o.series.map((s) => y(s.values[n - 1]));
+    const roomy = ends.every((a, i) => ends.every((b, j) => i === j || Math.abs(a - b) >= 14));
+    o.series.forEach((s, k) => {
+      // The last point is today, still filling up: dashed, so it is not read as a fall.
+      const pts = s.values.map((v, i) => `${x(i)},${y(v)}`).slice(first);
+      const line = { fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+      svg('polyline', { ...line, points: pts.slice(0, -1).join(' ') }, root);
+      svg('polyline', { ...line, points: pts.slice(-2).join(' '), 'stroke-dasharray': '1 5', opacity: 0.7 }, root);
+      svg('circle', { cx: x(n - 1), cy: ends[k], r: 4, fill: s.color, stroke: '#121821', 'stroke-width': 2 }, root);
+      if (roomy) svg('text', { x: x(n - 1) + 9, y: ends[k] + 4, class: 'end' }, root).textContent = fmt(s.values[n - 1]);
+      dots.push(svg('circle', { r: 4, fill: s.color, stroke: '#121821', 'stroke-width': 2, visibility: 'hidden' }, root));
+    });
+  }
+
+  // One hover layer for the whole plot: the target is the band, not the mark.
+  const tip = $('tip');
+  let at = -1;
+  const show = (i, cx, cy) => {
+    at = i = Math.max(cols ? 0 : first, Math.min(n - 1, i));
+    if (cols) { hi.setAttribute('x', x(i) - band / 2); hi.setAttribute('width', band); hi.setAttribute('visibility', 'visible'); }
+    else {
+      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+      dots.forEach((d, k) => { d.setAttribute('cx', x(i)); d.setAttribute('cy', y(o.series[k].values[i])); d.setAttribute('visibility', 'visible'); });
+    }
+    tip.textContent = '';
+    tip.append(el('strong', {}, o.tips[i]), ...o.series.map((s) => el('div', {}, dot(s.color), s.name, el('b', {}, fmt(s.values[i])))));
+    if (o.series.length > 1) tip.append(el('div', { className: 'sum' }, 'Total', el('b', {}, fmt(total(i)))));
+    tip.hidden = false;
+    const box = root.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    const px = cx == null ? box.left + x(i) : cx, py = cy == null ? box.top + m.t + 20 : cy;
+    tip.style.left = Math.max(8, px + 14 + tw > innerWidth ? px - tw - 14 : px + 14) + 'px';
+    tip.style.top = Math.max(8, py - th - 12) + 'px';
+  };
+  const hide = () => { at = -1; tip.hidden = true; hi.setAttribute('visibility', 'hidden'); if (cross) cross.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); };
+  root.addEventListener('pointermove', (e) => {
+    const px = e.clientX - root.getBoundingClientRect().left;
+    show(cols ? Math.floor((px - m.l) / band) : Math.round(((px - m.l) / pw) * (n - 1)), e.clientX, e.clientY);
+  });
+  root.addEventListener('pointerleave', hide);
+  root.addEventListener('focus', () => show(n - 1));
+  root.addEventListener('blur', hide);
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    show((at < 0 ? n - 1 : at) + (e.key === 'ArrowLeft' ? -1 : 1));
+  });
+}
+
+let resizeTimer;
+addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => stats && !$('view').hidden && render(), 150); });
+addEventListener('scroll', () => ($('tip').hidden = true), { passive: true });
+
+load();
+</script>
+</body>
+</html>
