@@ -62,17 +62,21 @@
   .health.down i { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
 
   .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
-  #view { transition: opacity .15s; }
-  #view.stale { opacity: .45; }
   .card { border: 1px solid var(--outline); background: var(--surface); border-radius: 18px; padding: 18px 20px; min-width: 0; }
   .hero { grid-column: span 5; display: flex; flex-direction: column; }
   .tiles { grid-column: span 7; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .half { grid-column: span 6; }
+  .third { grid-column: span 4; }
+  /* Placeholder bars while the numbers are on their way. */
+  .sk { border-radius: 8px; margin: 6px 0 10px; animation: sk 1.4s linear infinite;
+        background: linear-gradient(90deg, var(--elevated) 25%, var(--outline) 50%, var(--elevated) 75%) 0 0 / 200% 100%; }
+  @keyframes sk { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
   h2 { grid-column: 1 / -1; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 0; }
 
   .label { font-size: 13px; color: var(--secondary); }
   .big { font-size: 60px; line-height: 1.05; font-weight: 700; letter-spacing: -.03em; margin: 6px 0 4px; }
-  .value { font-size: 30px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; margin: 4px 0 2px; }
+  .value { font-size: 30px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
   .delta { font-size: 13px; color: var(--secondary); }
   .delta.up b { color: var(--accent); } .delta.down b { color: var(--bad); }
   .delta b { font-weight: 600; }
@@ -125,7 +129,8 @@
   footer { margin-top: 28px; color: var(--muted); font-size: 12px; }
 
   @media (max-width: 900px) {
-    .hero, .tiles, .half { grid-column: 1 / -1; }
+    .hero, .tiles, .half, .third:first-child { grid-column: 1 / -1; }
+    .third { grid-column: span 6; }
     .big { font-size: 52px; }
   }
   @media (max-width: 520px) {
@@ -287,6 +292,7 @@ $('signout').addEventListener('click', async () => {
 let stats = null;
 let store = {};
 let period = 30;
+let landed = false; // a load just finished: the store numbers count up once
 function state(title, text) {
   $('view').hidden = true; $('state').hidden = false; $('state').textContent = '';
   $('state').append(el('b', {}, title), text);
@@ -296,7 +302,8 @@ async function load() {
   try { token = await accessToken(); } catch { token = null; if (session.get()) { showApp(); return state('Sin conexión', 'No se pudo renovar la sesión. Toca Actualizar para intentar de nuevo.'); } }
   if (!token) return gate('email');
   showApp();
-  $('view').classList.add('stale');
+  stats = null;
+  skeleton();
   try {
     // Store totals come from their own function; without it the page still works.
     [stats, store] = await Promise.all([
@@ -304,18 +311,42 @@ async function load() {
       post('/rest/v1/rpc/admin_store', {}, token).catch(() => ({})),
     ]);
   } catch (e) {
-    $('view').classList.remove('stale');
     if (e.status === 401) { session.clear(); return gate('email', 'La sesión venció. Entra de nuevo.'); }
     if (e.status === 403 || e.code === '42501') return state('Esta cuenta no tiene acceso', 'El panel solo responde a la cuenta del dueño. Sal y entra con ese correo.');
     if (e.status === 404) return state('El panel aún no está activado', 'Falta aplicar la migración 0078 en la base de datos.');
     return state('No se pudieron cargar los datos', 'Revisa tu conexión y toca Actualizar.');
   }
-  $('state').hidden = true; $('view').hidden = false; $('view').classList.remove('stale');
+  landed = true;
   render();
+}
+// Same layout as the top of the page, so nothing jumps when the data lands.
+function skeleton() {
+  const bar = (w, h) => el('div', { className: 'sk', style: `width:${w};height:${h}px` });
+  const card = (cls, h) => el('div', { className: 'card ' + cls }, bar('55%', 12), bar('35%', h), bar('70%', 12));
+  const grid = $('grid');
+  grid.textContent = '';
+  grid.setAttribute('aria-busy', 'true');
+  grid.append(card('third', 30), card('third', 30), card('third', 30), card('hero', 60),
+    el('div', { className: 'tiles' }, ...[0, 1, 2, 3].map(() => card('', 30))),
+    ...[0, 1].map(() => el('div', { className: 'card half' }, bar('40%', 14), bar('100%', 220))));
+  $('health').hidden = true; $('when').textContent = '';
+  $('state').hidden = true; $('view').hidden = false;
+}
+function countUp(node, to) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let t0;
+  const step = (now) => {
+    t0 ??= now; // frame times, not performance.now(): a frame can start before this call
+    const p = Math.min(1, (now - t0) / 900);
+    node.textContent = fmt(Math.round(to * (1 - (1 - p) ** 3)));
+    if (p < 1 && node.isConnected) requestAnimationFrame(step);
+  };
+  node.textContent = fmt(0);
+  requestAnimationFrame(step);
 }
 function showApp() { $('gate').hidden = true; $('app').hidden = false; }
 $('refresh').addEventListener('click', load);
-document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { period = +b.dataset.p; render(); }));
+document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { period = +b.dataset.p; if (stats) render(); }));
 
 // ---------- helpers ----------
 const nf = new Intl.NumberFormat('es-MX');
@@ -374,15 +405,23 @@ function render() {
   const t = s.totals;
 
   // What only the stores know: every download since launch.
-  const storeTile = (name, d) => {
-    const c = d
-      ? tile(`${name} · descargas desde el lanzamiento`, d.downloads, el('div', { className: 'delta' }, `Dato oficial de la tienda, al ${day(d.through)}`),
-          d.redownloads ? `Aparte, ${fmt(d.redownloads)} descargas repetidas de quien ya la había tenido` : null)
-      : tile(`${name} · descargas desde el lanzamiento`, '–', el('div', { className: 'delta' }, 'Pendiente de conectar con la tienda'), null);
-    c.classList.add('half');
+  const counts = [];
+  const storeTile = (name, value, text, note) => {
+    const c = tile(name, value ?? '–', el('div', { className: 'delta' }, text), note);
+    c.classList.add('third');
+    if (value != null) counts.push([c.querySelector('.value'), value]);
     return c;
   };
-  const stores = [storeTile('App Store', store.ios), storeTile('Google Play', store.android)];
+  const oneStore = (name, d) => d
+    ? storeTile(`${name} · descargas`, d.downloads, `Dato oficial de la tienda, al ${day(d.through)}`,
+        d.redownloads ? `Aparte, ${fmt(d.redownloads)} descargas repetidas de quien ya la había tenido` : null)
+    : storeTile(`${name} · descargas`, null, 'Pendiente de conectar con la tienda');
+  const { ios, android } = store;
+  // Each store reports up to a different day, so the total says both.
+  const stores = [
+    storeTile('Descargas totales · desde el lanzamiento', ios || android ? (ios ? ios.downloads : 0) + (android ? android.downloads : 0) : null,
+      [ios && `App Store al ${day(ios.through)}`, android && `Google Play al ${day(android.through)}`].filter(Boolean).join(' · ') || 'Pendiente de conectar con las tiendas'),
+    oneStore('App Store', ios), oneStore('Google Play', android)];
 
   const hero = el('div', { className: 'card hero' },
     el('div', { className: 'label' }, `Dispositivos nuevos · últimos ${label}`),
@@ -475,8 +514,12 @@ function render() {
 
   const grid = $('grid');
   grid.textContent = '';
+  grid.removeAttribute('aria-busy');
+  $('health').hidden = false;
   grid.append(...stores, hero, tiles, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
   cards.forEach((c) => c.draw());
+  if (landed) counts.forEach(([node, to]) => countUp(node, to));
+  landed = false;
 
   const last = s.health.last_ingest, fresh = last && Date.now() - new Date(last) < 13 * 36e5;
   $('health').className = 'health' + (fresh ? '' : ' down');
