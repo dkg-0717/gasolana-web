@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gasolana · Gasolina barata cerca de ti</title>
-<meta name="description" content="Gasolana te muestra las 3 gasolineras más baratas cerca de ti en México, con precios oficiales de la CNE corregidos por la comunidad desde la bomba. Gratis.">
+<meta name="description" content="Gasolana te muestra las 3 gasolineras más baratas cerca de ti en México, con precios oficiales de la CNE corregidos por la comunidad desde la bomba. Ahora también con cargadores para autos eléctricos. Gratis.">
 <meta property="og:title" content="Gasolana · Gasolina barata cerca de ti">
-<meta property="og:description" content="Las 3 gasolineras más baratas cerca de ti. Precios oficiales, corregidos por la comunidad. Gratis.">
+<meta property="og:description" content="Las 3 gasolineras más baratas cerca de ti. Precios oficiales, corregidos por la comunidad. Ahora también cargadores para autos eléctricos. Gratis.">
 <meta property="og:image" content="https://gasolana.com.mx/img/01-mapa.jpg">
 <meta property="og:url" content="https://gasolana.com.mx/">
 <meta name="theme-color" content="#0A0E14">
@@ -91,6 +91,21 @@
   .plan li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
   .plan li.no::before { content: "–"; color: var(--muted); }
 
+  .news { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; border: 1px solid rgba(59,130,246,.45); background: rgba(59,130,246,.12);
+          border-radius: 999px; padding: 7px 14px; font-size: 13px; color: #93C5FD; }
+  .news:hover { text-decoration: none; border-color: #60A5FA; }
+  .news b { color: var(--fg); font-weight: 600; }
+  .ev { --accent: #3B82F6; display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; }
+  .ev .tag { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: #93C5FD;
+             background: rgba(59,130,246,.14); border: 1px solid rgba(59,130,246,.45); margin-bottom: 12px; }
+  .ev h2 em { font-style: normal; color: #60A5FA; }
+  .ev .grid { grid-template-columns: repeat(2, 1fr); }
+  .ev .card .ic { background: rgba(59,130,246,.14); }
+  .ev .card .ic svg { stroke: #60A5FA; }
+  .ev .phone { width: min(290px, 80vw); box-shadow: 0 30px 80px rgba(59,130,246,.16), 0 10px 30px rgba(0,0,0,.6); }
+  .ev .avail { color: var(--secondary); font-size: 13px; margin: 18px 0 0; }
+  .ev .avail b { color: var(--fg); }
+
   .fine { border: 1px solid var(--outline); border-radius: 18px; padding: 20px 22px; background: var(--surface); color: var(--secondary); font-size: 13px; }
   .fine p { margin: 0 0 10px; } .fine p:last-child { margin: 0; }
   .fine b { color: var(--fg); }
@@ -100,13 +115,16 @@
   footer .links a { color: var(--secondary); margin-right: 18px; }
 
   @media (max-width: 820px) {
-    .hero { grid-template-columns: 1fr; padding-top: 28px; }
+    .hero, .ev { grid-template-columns: 1fr; }
+    .hero { padding-top: 28px; }
+    .ev .phone { order: 0; }
     .phone { order: -1; width: min(260px, 70vw); }
     .strip, .steps, .pro { grid-template-columns: 1fr; }
     .shots { grid-template-columns: repeat(2, 1fr); }
     nav a { margin-left: 14px; }
     nav .hide { display: none; }
   }
+  @media (max-width: 520px) { .ev .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -115,6 +133,7 @@
     <a class="brand" href="/"><img src="img/icon.png" alt="" width="34" height="34">Gasolana</a>
     <nav>
       <a class="hide" href="#como">Cómo funciona</a>
+      <a class="hide" href="#electrico">Eléctricos</a>
       <a class="hide" href="#pro">Pro</a>
       <a href="privacidad.html">Privacidad</a>
       <a href="mailto:angelj.velascog@gmail.com">Contacto</a>
@@ -137,6 +156,7 @@
         </a>
       </div>
       <p class="soon">Gratis. Sin registro para consultar. Hecha en México.</p>
+      <a class="news" href="#electrico"><b>Nuevo</b> Cargadores para autos eléctricos →</a>
     </div>
     <div class="phone"><img src="img/01-mapa.jpg" alt="Gasolana mostrando las 3 gasolineras más baratas en un mapa de la Ciudad de México"></div>
   </section>
@@ -157,6 +177,24 @@
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Litros de a litro</h3><p>Sellos con las verificaciones de PROFECO: qué estaciones despachan completo y cuáles tuvieron faltantes.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19 9 5l6 14 5-14"/></svg></div><h3>Modo Viaje</h3><p>Dinos a dónde vas y te decimos qué gasolineras te quedan de paso en la ruta, sin desviarte.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h12"/></svg></div><h3>Tu bitácora de cargas</h3><p>Registra cuántos litros cargaste y ve cuánto llevas ahorrado este mes contra las otras opciones que tenías enfrente.</p></div>
+    </div>
+  </section>
+
+  <section id="electrico">
+    <div class="ev">
+      <div>
+        <span class="tag">Nuevo · Modo eléctrico</span>
+        <h2>¿Manejas eléctrico? <em>Ahora también es para ti.</em></h2>
+        <p class="sub">Elige «Eléctrico» en Perfil y la app cambia de gasolineras a cargadores: los más cercanos, con su potencia, su conector y cuánto tarda la carga.</p>
+        <div class="grid">
+          <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></div><h3>Cargadores cerca de ti</h3><p>Más de 1,900 estaciones de carga públicas en todo México, ordenadas por distancia, con potencia en kW y tiempo estimado.</p></div>
+          <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8zM12 18v4"/></svg></div><h3>Filtra por tu conector</h3><p>J1772, Tesla, CCS1, CHAdeMO o GB/T. Ves solo donde tu coche sí puede cargar, y puedes pedir solo carga rápida.</p></div>
+          <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19 9 5l6 14 5-14"/></svg></div><h3>Viaje para eléctricos</h3><p>Dinos a dónde vas y te marcamos dónde cargar rápido en el camino y cuál es el tramo más largo sin carga rápida.</p></div>
+          <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>¿Funcionó? ¿Cuánto costó?</h3><p>Con tu cuenta reportas si el cargador funcionó y cuánto pagaste, para que el siguiente llegue sabiendo a qué va.</p></div>
+        </div>
+        <p class="avail"><b>Ya disponible en Android.</b> En iPhone llega en los próximos días con la versión 1.4.0.</p>
+      </div>
+      <div class="phone"><img src="img/06-electrico.jpg" alt="Gasolana en modo eléctrico: mapa de la Ciudad de México con cargadores y su potencia en kW, y la lista de los más cercanos" loading="lazy"></div>
     </div>
   </section>
 
@@ -194,8 +232,8 @@
 
   <section>
     <div class="fine">
-      <p><b>De dónde salen los datos.</b> Los precios provienen de la información pública de la Comisión Nacional de Energía (CNE), que las gasolineras están obligadas a reportar: <a href="https://www.cne.gob.mx/ConsultaPrecios/Index.html" rel="noopener">cne.gob.mx</a>. Los sellos de litros completos provienen de la Procuraduría Federal del Consumidor (PROFECO): <a href="https://combustibles.profeco.gob.mx/" rel="noopener">combustibles.profeco.gob.mx</a>. Los horarios provienen de © colaboradores de OpenStreetMap. Los precios también pueden ser corregidos por usuarios y pueden variar respecto a la bomba.</p>
-      <p><b>Aviso de independencia.</b> Gasolana es una aplicación independiente. No está afiliada, patrocinada ni avalada por la CNE, PROFECO ni ninguna entidad del Gobierno de México, y no representa a ninguna autoridad gubernamental.</p>
+      <p><b>De dónde salen los datos.</b> Los precios provienen de la información pública de la Comisión Nacional de Energía (CNE), que las gasolineras están obligadas a reportar: <a href="https://www.cne.gob.mx/ConsultaPrecios/Index.html" rel="noopener">cne.gob.mx</a>. Los sellos de litros completos provienen de la Procuraduría Federal del Consumidor (PROFECO): <a href="https://combustibles.profeco.gob.mx/" rel="noopener">combustibles.profeco.gob.mx</a>. Los horarios provienen de © colaboradores de OpenStreetMap. La ubicación de los cargadores eléctricos proviene del padrón público de la Comisión Federal de Electricidad (CFE), bajo licencia CC BY 4.0; su estado y precio son reportes de usuarios. Los precios también pueden ser corregidos por usuarios y pueden variar respecto a la bomba.</p>
+      <p><b>Aviso de independencia.</b> Gasolana es una aplicación independiente. No está afiliada, patrocinada ni avalada por la CNE, PROFECO, la CFE ni ninguna entidad del Gobierno de México, y no representa a ninguna autoridad gubernamental.</p>
     </div>
   </section>
 
