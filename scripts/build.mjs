@@ -1,5 +1,6 @@
 // Builds the site into _site/: the hand-written pages as they are, plus one
-// page per city with the day's fuel prices, their index and the sitemap.
+// page per city with the day's fuel prices, one per city with its chargers for
+// electric cars, their indexes and the sitemap.
 // The deploy workflow runs it on every push and once a day. No dependencies.
 //
 //   node scripts/build.mjs                      real data, with the public key
@@ -13,11 +14,16 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { CITIES } from './cities.mjs';
 
 const ORIGIN = 'https://gasolana.com.mx';
-const API = 'https://syhltfokuuabypyyyvzq.supabase.co/rest/v1/rpc/';
+const REST = 'https://syhltfokuuabypyyyvzq.supabase.co/rest/v1/';
+const API = REST + 'rpc/';
 const OUT = '_site';
 const STATIC = ['index.html', 'admin.html', 'privacidad.html', 'eliminar-datos.html', '404.html', 'robots.txt', 'app-ads.txt', 'CNAME', 'visit.js', 'img'];
 const FUELS = [['regular', 'Magna'], ['premium', 'Premium'], ['diesel', 'Diésel']];
 const TANK_L = 40;
+// Same labels and fast-charge line as the app (src/services/ev.ts, evRank.ts).
+const CONNECTOR = { j1772: 'J1772', tesla: 'Tesla', ccs1: 'CCS1', ccs2: 'CCS2', chademo: 'CHAdeMO', gbt: 'GB/T', nema: 'NEMA', wall: 'Wall', dc: 'DC' };
+const FAST_KW = 40;
+const MIN_CHARGERS = 3; // fewer than this is not worth a page of its own
 const NAMES = 'scripts/names.json';
 
 const money = (n) => '$' + Number(n).toFixed(2);
@@ -54,8 +60,23 @@ async function rpc(name, body) {
   }
 }
 
+async function loadEv() {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const res = await fetch(REST + 'ev_stations?select=id,name,address,lat,lng,chargers&geo_ok=is.true&order=id', {
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, Range: `${from}-${from + 999}` },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw new Error(`ev_stations ${res.status}`);
+    const page = await res.json();
+    all.push(...page);
+    if (page.length < 1000) return all;
+  }
+}
+
 async function load() {
   if (process.env.FIXTURE) return JSON.parse(await readFile(process.env.FIXTURE, 'utf8'));
+  const ev = await loadEv();
   const cities = {};
   for (const c of CITIES) cities[c.slug] = await rpc('web_city_prices', { p_lat: c.lat, p_lng: c.lng, p_km: c.km });
   // Short names are cached in names.json: the database function takes about
@@ -72,16 +93,33 @@ async function load() {
     console.log(`asked for ${ids.length} new station names`);
     await writeFile(NAMES, JSON.stringify(names, null, 0).replace(/","/g, '",\n"') + '\n');
   }
-  return { cities, names };
+  return { cities, names, ev };
 }
 
-const { cities: answers, names } = await load();
+const { cities: answers, names, ev = [] } = await load();
 const live = CITIES.map((c) => ({ ...c, d: answers[c.slug] }))
   .filter((c) => c.d && c.d.stations >= 5 && c.d.fuels.regular && c.d.cheapest.regular?.length);
 // A site with most cities missing means the data is broken: fail, and the
 // version already published stays up.
 assert.ok(live.length >= CITIES.length * 0.8, `only ${live.length} of ${CITIES.length} cities have prices`);
 for (const c of CITIES) if (!live.some((l) => l.slug === c.slug)) console.warn('no page for', c.slug);
+
+// Same clean-up as the app: charger names are not registry legal names, so
+// only a trailing "S.A. de C.V." goes and the rest is title-cased.
+const evName = (n) => n.replace(/[\s,]+S\.?A\.? DE C\.?V\.?\s*$/i, '').toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).trim();
+const maxKw = (s) => Math.max(0, ...s.chargers.map((g) => g.kw ?? 0));
+const plugs = (list) => {
+  const n = {};
+  for (const s of list) for (const g of s.chargers) n[g.type] = (n[g.type] ?? 0) + g.count;
+  return Object.entries(n).sort((a, b) => b[1] - a[1]);
+};
+const evLive = CITIES.map((c) => {
+  const list = ev.filter((s) => km(c, s) <= c.km).sort((a, b) => maxKw(b) - maxKw(a) || a.name.localeCompare(b.name, 'es'));
+  return { ...c, list, fast: list.filter((s) => maxKw(s) >= FAST_KW).length };
+}).filter((c) => c.list.length >= MIN_CHARGERS);
+assert.ok(evLive.length >= CITIES.length * 0.5, `only ${evLive.length} cities have chargers`);
+const hasGas = (slug) => live.some((c) => c.slug === slug);
+const hasEv = (slug) => evLive.some((c) => c.slug === slug);
 
 const updated = new Date(Math.max(...live.map((c) => Date.parse(c.d.updated))));
 const dateLong = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Mexico_City' }).format(updated);
@@ -126,10 +164,20 @@ td.price{font-weight:700}tr:first-child td.price{color:var(--accent)}
 .fine{color:var(--secondary);font-size:13px;margin-top:44px;border-top:1px solid var(--outline);padding-top:20px}
 footer{margin-top:28px;padding:22px 0 40px;border-top:1px solid var(--outline);color:var(--secondary);font-size:13px;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
 footer a{color:var(--secondary);margin-right:16px}
-@media(max-width:640px){.stats{grid-template-columns:1fr}nav .hide{display:none}th,td{padding:10px 9px}table{font-size:14px}}
+td.plugs{white-space:nowrap}
+.ev{--accent:#60A5FA}.ev .cta{border-color:rgba(59,130,246,.45)}
+.tag{display:inline-block;border:1px solid rgba(59,130,246,.45);background:rgba(59,130,246,.14);color:#93C5FD;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;margin-left:6px;vertical-align:middle}
+@media(max-width:640px){.stats{grid-template-columns:1fr}nav .hide{display:none}th,td{padding:10px 9px}table{font-size:14px}td.plugs{white-space:normal}}
 `.trim();
 
-function page({ path, title, description, crumbs, body }) {
+const GAS_CTA = ['¿Y la que te queda más cerca?', 'La app de Gasolana te muestra las 3 gasolineras más baratas alrededor de donde estás, con el precio corregido por otros conductores desde la bomba. Gratis y sin registro para consultar.'];
+const EV_CTA = ['Llévalo en el coche', 'En la app de Gasolana eliges «Eléctrico» en Perfil y ves los cargadores más cercanos a donde estás, filtrados por tu conector, y dónde cargar rápido en un viaje. Gratis y sin registro para consultar.'];
+
+function page({ path, title, description, crumbs, body, ev: isEv = false }) {
+  const [ctaTitle, ctaText] = isEv ? EV_CTA : GAS_CTA;
+  const fine = isEv
+    ? 'Ubicación de los cargadores: padrón público de la Comisión Federal de Electricidad (CFE), licencia CC BY 4.0. La disponibilidad y el precio pueden cambiar; confirma antes de salir. Gasolana es una aplicación independiente: no está afiliada a la CFE ni a ninguna entidad del Gobierno de México.'
+    : `Precios oficiales que las gasolineras reportan a la Comisión Nacional de Energía (CNE), actualizados el ${dateLong}. Pueden variar respecto a la bomba. Gasolana es una aplicación independiente: no está afiliada a la CNE ni a ninguna entidad del Gobierno de México.`;
   const ld = {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + href })),
@@ -159,24 +207,24 @@ function page({ path, title, description, crumbs, body }) {
 <style>${CSS}</style>
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 </head>
-<body>
+<body${isEv ? ' class="ev"' : ''}>
 <div class="wrap">
   <header>
     <a class="brand" href="/"><img src="/img/icon.png" alt="" width="34" height="34">Gasolana</a>
-    <nav><a class="hide" href="/precio-gasolina/">Precios por ciudad</a><a class="hide" href="/#electrico">Eléctricos</a><a href="/">La app</a></nav>
+    <nav><a class="hide" href="/precio-gasolina/">Precio de la gasolina</a><a class="hide" href="/cargadores/">Cargadores</a><a href="/">La app</a></nav>
   </header>
   <main>
   <p class="crumbs">${crumbs.map(([name, href], i) => (i < crumbs.length - 1 ? `<a href="${href}">${esc(name)}</a> › ` : esc(name))).join('')}</p>
 ${body}
   <div class="cta">
-    <h2>¿Y la que te queda más cerca?</h2>
-    <p>La app de Gasolana te muestra las 3 gasolineras más baratas alrededor de donde estás, con el precio corregido por otros conductores desde la bomba. Gratis y sin registro para consultar.</p>
+    <h2>${ctaTitle}</h2>
+    <p>${ctaText}</p>
     ${STORES}
   </div>
-  <p class="fine">Precios oficiales que las gasolineras reportan a la Comisión Nacional de Energía (CNE), actualizados el ${dateLong}. Pueden variar respecto a la bomba. Gasolana es una aplicación independiente: no está afiliada a la CNE ni a ninguna entidad del Gobierno de México.</p>
+  <p class="fine">${fine}</p>
   </main>
   <footer>
-    <div><a href="/">Gasolana</a><a href="/precio-gasolina/">Precios por ciudad</a><a href="/privacidad.html">Privacidad</a></div>
+    <div><a href="/">Gasolana</a><a href="/precio-gasolina/">Precio de la gasolina</a><a href="/cargadores/">Cargadores</a><a href="/privacidad.html">Privacidad</a></div>
     <div>© ${updated.getUTCFullYear()} Gasolana · Hecha en México</div>
   </footer>
 </div>
@@ -217,7 +265,8 @@ ${others.map(([k, n]) => `  <h2>${n} más barata en ${esc(c.name)}</h2>
   <ul class="links">
 ${near.map((o) => `    <li><a href="/precio-gasolina/${o.slug}/">${esc(o.name)} · ${money(o.d.fuels.regular.avg)}</a></li>`).join('\n')}
     <li><a href="/precio-gasolina/">Todas las ciudades</a></li>
-  </ul>`;
+  </ul>${hasEv(c.slug) ? `
+  <p>¿Manejas eléctrico? Mira los <a href="/cargadores/${c.slug}/">cargadores para autos eléctricos en ${esc(c.name)}</a>.</p>` : ''}`;
   return page({ path: `/precio-gasolina/${c.slug}/`, title, description, body, crumbs: [['Gasolana', '/'], ['Precio de la gasolina', '/precio-gasolina/'], [c.name, `/precio-gasolina/${c.slug}/`]] });
 }
 
@@ -245,6 +294,61 @@ ${[...live].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((c) => `<tr><
   });
 }
 
+function evCityPage(c) {
+  const p = plugs(c.list), top = c.list[0], total = p.reduce((s, [, n]) => s + n, 0);
+  const near = evLive.filter((o) => o !== c).sort((a, b) => km(c, a) - km(c, b)).slice(0, 8);
+  const labels = p.map(([t]) => CONNECTOR[t] ?? t);
+  const title = `Cargadores para autos eléctricos en ${c.name}: ${c.list.length} estaciones de carga`;
+  const description = `${c.list.length} estaciones de carga para autos eléctricos en ${c.name}${c.fast ? `, ${c.fast} de carga rápida` : ''}. Conectores ${labels.slice(0, 4).join(', ')}. Dirección, potencia en kW y mapa de cada una.`;
+  const body = `  <h1>Cargadores para autos eléctricos en ${esc(c.name)}</h1>
+  <p class="lead">${c.list.length} estaciones de carga públicas en ${esc(c.name)}${c.state === c.name ? '' : ', ' + esc(c.state)}, con su conector, su potencia y cómo llegar.</p>
+  <div class="stats">
+    <div class="stat"><span>Estaciones de carga</span><b>${c.list.length}</b><span>${total} conectores en total</span></div>
+    <div class="stat"><span>Con carga rápida</span><b>${c.fast}</b><span>${FAST_KW} kW o más</span></div>
+    <div class="stat"><span>Más potente</span><b>${maxKw(top)} kW</b><span>${esc(evName(top.name))}</span></div>
+  </div>
+  <p>En ${esc(c.name)} hay ${c.list.length} estaciones de carga para autos eléctricos con ${total} conectores. ${c.fast
+    ? `${c.fast === 1 ? 'Una ofrece' : c.fast + ' ofrecen'} carga rápida, de ${FAST_KW} kW o más; el resto es carga lenta o media, para dejar el coche unas horas.`
+    : 'Ninguna es de carga rápida todavía: son de carga lenta o media, para dejar el coche unas horas.'}
+  El conector más común es ${labels[0]} (${p[0][1]})${p[1] ? `, seguido de ${labels[1]} (${p[1][1]})` : ''}.</p>
+  <h2>Estaciones de carga en ${esc(c.name)}</h2>
+  <div class="tablewrap"><table>
+<thead><tr><th>Estación</th><th>Conector</th><th class="n">Potencia</th><th class="n">Ver</th></tr></thead>
+<tbody>
+${c.list.map((s) => `<tr><td>${esc(evName(s.name))}${maxKw(s) >= FAST_KW ? '<span class="tag">Rápida</span>' : ''}${s.address ? `<small>${esc(s.address)}</small>` : ''}</td><td class="plugs">${plugs([s]).map(([t, n]) => `${n}× ${CONNECTOR[t] ?? esc(t)}`).join('<br>')}</td><td class="n">${maxKw(s) ? maxKw(s) + ' kW' : '–'}</td><td class="n"><a href="https://www.google.com/maps/search/?api=1&amp;query=${s.lat},${s.lng}" rel="nofollow noopener">Mapa</a></td></tr>`).join('\n')}
+</tbody></table></div>
+  <h2>Cargadores en ciudades cercanas</h2>
+  <ul class="links">
+${near.map((o) => `    <li><a href="/cargadores/${o.slug}/">${esc(o.name)} · ${o.list.length}</a></li>`).join('\n')}
+    <li><a href="/cargadores/">Todas las ciudades</a></li>
+  </ul>${hasGas(c.slug) ? `
+  <p>¿También buscas gasolina? Mira el <a href="/precio-gasolina/${c.slug}/">precio de la gasolina hoy en ${esc(c.name)}</a>.</p>` : ''}`;
+  return page({ ev: true, path: `/cargadores/${c.slug}/`, title, description, body, crumbs: [['Gasolana', '/'], ['Cargadores', '/cargadores/'], [c.name, `/cargadores/${c.slug}/`]] });
+}
+
+function evIndexPage() {
+  const fast = ev.filter((s) => maxKw(s) >= FAST_KW).length, p = plugs(ev);
+  const body = `  <h1>Cargadores para autos eléctricos en México, por ciudad</h1>
+  <p class="lead">${ev.length.toLocaleString('en-US')} estaciones de carga públicas en todo el país. Elige tu ciudad para ver dónde están, qué conector tienen y qué potencia dan.</p>
+  <div class="stats">
+    <div class="stat"><span>Estaciones de carga en México</span><b>${ev.length.toLocaleString('en-US')}</b><span>${p.reduce((s, [, n]) => s + n, 0).toLocaleString('en-US')} conectores</span></div>
+    <div class="stat"><span>Con carga rápida</span><b>${fast}</b><span>${FAST_KW} kW o más</span></div>
+    <div class="stat"><span>Conector más común</span><b>${CONNECTOR[p[0][0]]}</b><span>${p[0][1].toLocaleString('en-US')} conectores${p[1] ? `, luego ${CONNECTOR[p[1][0]]} (${p[1][1].toLocaleString('en-US')})` : ''}</span></div>
+  </div>
+  <h2>Estaciones de carga por ciudad</h2>
+  <div class="tablewrap"><table>
+<thead><tr><th>Ciudad</th><th class="n">Estaciones</th><th class="n">Carga rápida</th><th class="n">Más potente</th></tr></thead>
+<tbody>
+${[...evLive].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((c) => `<tr><td><a href="/cargadores/${c.slug}/">${esc(c.name)}</a><small>${esc(c.state)}</small></td><td class="n">${c.list.length}</td><td class="n">${c.fast}</td><td class="n">${maxKw(c.list[0])} kW</td></tr>`).join('\n')}
+</tbody></table></div>`;
+  return page({
+    ev: true, path: '/cargadores/', body,
+    title: `Cargadores para autos eléctricos en México: ${ev.length.toLocaleString('en-US')} estaciones por ciudad`,
+    description: `Dónde cargar un auto eléctrico en México: ${ev.length.toLocaleString('en-US')} estaciones de carga públicas en ${evLive.length} ciudades, ${fast} de carga rápida, con conector, potencia en kW y mapa.`,
+    crumbs: [['Gasolana', '/'], ['Cargadores', '/cargadores/']],
+  });
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 for (const f of STATIC) await cp(f, `${OUT}/${f}`, { recursive: true });
@@ -254,10 +358,16 @@ for (const c of live) {
   await mkdir(`${OUT}/precio-gasolina/${c.slug}`, { recursive: true });
   await writeFile(`${OUT}/precio-gasolina/${c.slug}/index.html`, cityPage(c));
 }
-const urls = ['/', '/precio-gasolina/', ...live.map((c) => `/precio-gasolina/${c.slug}/`), '/privacidad.html'];
+await mkdir(`${OUT}/cargadores`, { recursive: true });
+await writeFile(`${OUT}/cargadores/index.html`, evIndexPage());
+for (const c of evLive) {
+  await mkdir(`${OUT}/cargadores/${c.slug}`, { recursive: true });
+  await writeFile(`${OUT}/cargadores/${c.slug}/index.html`, evCityPage(c));
+}
+const urls = ['/', '/precio-gasolina/', ...live.map((c) => `/precio-gasolina/${c.slug}/`), '/cargadores/', ...evLive.map((c) => `/cargadores/${c.slug}/`), '/privacidad.html'];
 await writeFile(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${ORIGIN}${u}</loc><lastmod>${dateIso}</lastmod></url>`).join('\n')}
 </urlset>
 `);
-console.log(`built ${live.length} city pages, prices of ${dateIso}`);
+console.log(`built ${live.length} price pages (prices of ${dateIso}) and ${evLive.length} charger pages`);
