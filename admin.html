@@ -515,25 +515,34 @@ function render() {
       ...row('Cargadores en la app', fmt(s.health.ev_stations))));
 
   // Website: people who opened gasolana.com.mx, counted by the page itself.
+  // Figures are all-time; only the chart follows the period. `total` is missing
+  // while the database still has the first version of admin_site() (0081).
   const web = [];
-  if (site) {
-    const people = site.people[P], before = site.prev[P], clicks = site.clicks[P];
+  if (site && site.total != null) {
+    const Y = site.year, thisMonth = +s.days[n - 1].slice(5, 7);
+    const firstMonth = site.since && +site.since.slice(0, 4) === Y ? +site.since.slice(5, 7) : 1;
+    const monthName = (m) => new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(Y, m - 1, 1))).replace(/^./, (c) => c.toUpperCase());
     cards.push(chartCard('Visitas al sitio', `Personas que abrieron gasolana.com.mx, ${per}`, {
       type: 'cols', labels: colLabels, tips: colTips, partial: !weekly,
       series: [{ name: 'Visitantes', color: C.site, values: buckets(s.days.map((d) => site.days[d] || 0)) }],
+      // By month, January to December: months before the counter existed and
+      // months still to come have no figure, which is not the same as zero.
+      table: { head: [`Mes de ${Y}`, 'Personas'], rows: [
+        ...Array.from({ length: 12 }, (_, i) => [monthName(i + 1), !site.since || i + 1 < firstMonth || i + 1 > thisMonth ? '–' : fmt(site.months[i + 1] || 0)]),
+        [`Personas distintas en ${Y}`, fmt(site.year_people)]] },
     }));
-    const sources = site.sources[P];
     web.push(el('h2', {}, 'Sitio web'), cards.at(-1), el('div', { className: 'card half' },
-      el('div', { className: 'chead' }, el('div', {}, el('h3', {}, 'Quién llega y de dónde'), el('p', {}, `Últimos ${label} · personas distintas`))),
+      el('div', { className: 'chead' }, el('div', {}, el('h3', {}, 'Totales del sitio'), el('p', {}, site.since ? `Desde el ${day(site.since)} · personas distintas` : 'Personas distintas'))),
       site.since ? el('dl', {},
-        ...row('Personas que llegaron al sitio', fmt(people) + (before ? ` · antes ${fmt(before)}` : '')),
+        ...row('Personas que han llegado al sitio', fmt(site.total)),
         ...row('Hoy, hasta ahora', fmt(site.people[1])),
-        ...row('Tocaron el botón de App Store', `${fmt(clicks.ios)} · ${pct(clicks.ios, people)}`),
-        ...row('Tocaron el botón de Google Play', `${fmt(clicks.android)} · ${pct(clicks.android, people)}`),
-        ...sources.flatMap(([name, v]) => row(name === 'directo' ? 'Llegaron directo o sin dato de origen' : 'Desde ' + name, fmt(v))))
+        ...row(`En los últimos ${label}`, fmt(site.people[P])),
+        ...row('Tocaron el botón de App Store', `${fmt(site.clicks.ios)} · ${pct(site.clicks.ios, site.total)}`),
+        ...row('Tocaron el botón de Google Play', `${fmt(site.clicks.android)} · ${pct(site.clicks.android, site.total)}`),
+        ...site.sources.flatMap(([name, v]) => row(name === 'directo' ? 'Llegaron directo o sin dato de origen' : 'Desde ' + name, fmt(v))))
       : el('div', { className: 'empty', style: 'height:120px' }, 'Todavía no hay visitas registradas'),
       el('div', { className: 'note' }, site.since
-        ? `Se cuenta desde el ${day(site.since)}. Tus visitas no cuentan en el navegador donde abres este panel. Para saber qué trae un enlace, compártelo como gasolana.com.mx/?utm_source=tiktok.`
+        ? 'Tus visitas no cuentan en el navegador donde abres este panel. Para saber qué trae un enlace, compártelo como gasolana.com.mx/?utm_source=tiktok.'
         : 'El contador empieza con la primera visita al sitio.')));
   }
 
@@ -570,9 +579,15 @@ function chartCard(title, sub, o) {
     tableWrap.hidden = !tableWrap.hidden;
     toggle.textContent = tableWrap.hidden ? 'Ver tabla' : 'Ocultar tabla';
     if (!tableWrap.hidden && !tableWrap.firstChild) {
-      tableWrap.append(el('table', {},
-        el('thead', {}, el('tr', {}, el('th', {}, 'Fecha'), ...o.series.map((s) => el('th', { className: 'n' }, s.name)))),
-        el('tbody', {}, ...o.tips.map((t, i) => el('tr', {}, el('td', {}, t), ...o.series.map((s) => el('td', { className: 'n' }, fmt(s.values[i]))))).reverse())));
+      // o.table replaces the default one row per bar, newest first.
+      if (o.table) tableWrap.style.maxHeight = 'none'; // short and fixed: no inner scroll
+      tableWrap.append(o.table
+        ? el('table', {},
+            el('thead', {}, el('tr', {}, ...o.table.head.map((h, i) => el('th', i ? { className: 'n' } : {}, h)))),
+            el('tbody', {}, ...o.table.rows.map((r) => el('tr', {}, ...r.map((v, i) => el('td', i ? { className: 'n' } : {}, v))))))
+        : el('table', {},
+            el('thead', {}, el('tr', {}, el('th', {}, 'Fecha'), ...o.series.map((s) => el('th', { className: 'n' }, s.name)))),
+            el('tbody', {}, ...o.tips.map((t, i) => el('tr', {}, el('td', {}, t), ...o.series.map((s) => el('td', { className: 'n' }, fmt(s.values[i]))))).reverse())));
     }
   });
   const legend = o.series.length > 1 ? el('div', { className: 'legend' }, ...o.series.map((s) => el('span', {}, dot(s.color), s.name))) : null;
