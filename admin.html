@@ -200,7 +200,7 @@
 // row-level security, and admin_stats() answers only to the owner's account.
 const API = 'https://syhltfokuuabypyyyvzq.supabase.co';
 const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN5aGx0Zm9rdXVhYnlweXl5dnpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzMTgxNzAsImV4cCI6MjA5OTg5NDE3MH0.usaSNGJYyx5bONlW9mgDy6LC3c2_zgJxeXb7gLBblJI';
-const C = { ios: '#3987e5', android: '#22B30F', accounts: '#9085e9', reports: '#e0602c' };
+const C = { ios: '#3987e5', android: '#22B30F', accounts: '#9085e9', reports: '#e0602c', site: '#1fa7b8' };
 const $ = (id) => document.getElementById(id);
 
 // ---------- session ----------
@@ -290,6 +290,7 @@ $('signout').addEventListener('click', async () => {
 
 // ---------- data ----------
 let stats = null;
+let site = null; // visits to gasolana.com.mx (0081); null if the function is missing
 let store = {};
 let period = 30;
 let landed = false; // a load just finished: the store numbers count up once
@@ -306,9 +307,10 @@ async function load() {
   skeleton();
   try {
     // Store totals come from their own function; without it the page still works.
-    [stats, store] = await Promise.all([
+    [stats, store, site] = await Promise.all([
       post('/rest/v1/rpc/admin_stats', {}, token),
       post('/rest/v1/rpc/admin_store', {}, token).catch(() => ({})),
+      post('/rest/v1/rpc/admin_site', {}, token).catch(() => null),
     ]);
   } catch (e) {
     if (e.status === 401) { session.clear(); return gate('email', 'La sesión venció. Entra de nuevo.'); }
@@ -512,11 +514,34 @@ function render() {
       ...row('Gasolineras en la app', fmt(s.health.stations)),
       ...row('Cargadores en la app', fmt(s.health.ev_stations))));
 
+  // Website: people who opened gasolana.com.mx, counted by the page itself.
+  const web = [];
+  if (site) {
+    const people = site.people[P], before = site.prev[P], clicks = site.clicks[P];
+    cards.push(chartCard('Visitas al sitio', `Personas que abrieron gasolana.com.mx, ${per}`, {
+      type: 'cols', labels: colLabels, tips: colTips, partial: !weekly,
+      series: [{ name: 'Visitantes', color: C.site, values: buckets(s.days.map((d) => site.days[d] || 0)) }],
+    }));
+    const sources = site.sources[P];
+    web.push(el('h2', {}, 'Sitio web'), cards.at(-1), el('div', { className: 'card half' },
+      el('div', { className: 'chead' }, el('div', {}, el('h3', {}, 'Quién llega y de dónde'), el('p', {}, `Últimos ${label} · personas distintas`))),
+      site.since ? el('dl', {},
+        ...row('Personas que llegaron al sitio', fmt(people) + (before ? ` · antes ${fmt(before)}` : '')),
+        ...row('Hoy, hasta ahora', fmt(site.people[1])),
+        ...row('Tocaron el botón de App Store', `${fmt(clicks.ios)} · ${pct(clicks.ios, people)}`),
+        ...row('Tocaron el botón de Google Play', `${fmt(clicks.android)} · ${pct(clicks.android, people)}`),
+        ...sources.flatMap(([name, v]) => row(name === 'directo' ? 'Llegaron directo o sin dato de origen' : 'Desde ' + name, fmt(v))))
+      : el('div', { className: 'empty', style: 'height:120px' }, 'Todavía no hay visitas registradas'),
+      el('div', { className: 'note' }, site.since
+        ? `Se cuenta desde el ${day(site.since)}. Tus visitas no cuentan en el navegador donde abres este panel. Para saber qué trae un enlace, compártelo como gasolana.com.mx/?utm_source=tiktok.`
+        : 'El contador empieza con la primera visita al sitio.')));
+  }
+
   const grid = $('grid');
   grid.textContent = '';
   grid.removeAttribute('aria-busy');
   $('health').hidden = false;
-  grid.append(...stores, hero, tiles, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
+  grid.append(...stores, hero, tiles, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], ...web, el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
   cards.forEach((c) => c.draw());
   if (landed) counts.forEach(([node, to]) => countUp(node, to));
   landed = false;
