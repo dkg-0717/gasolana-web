@@ -550,7 +550,7 @@ function render() {
   grid.textContent = '';
   grid.removeAttribute('aria-busy');
   $('health').hidden = false;
-  grid.append(...stores, hero, tiles, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], ...web, el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
+  grid.append(...stores, hero, tiles, ...web, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
   cards.forEach((c) => c.draw());
   if (landed) counts.forEach(([node, to]) => countUp(node, to));
   landed = false;
