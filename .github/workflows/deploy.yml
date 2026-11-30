@@ -1,0 +1,37 @@
+# Builds the site (the hand-written pages plus one page per city with the day's
+# fuel prices) and publishes it to GitHub Pages. Runs on every push and once a
+# day, so the prices in the city pages are never older than a day.
+# If the build fails, nothing is published and the previous version stays up.
+# Note: GitHub pauses scheduled runs after 60 days without a commit in the repo.
+name: Deploy site
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '40 12 * * *' # 06:40 in Mexico City, after the early CNE load
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/build.mjs
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
