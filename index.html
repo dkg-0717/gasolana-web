@@ -3,12 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gasolana · Gasolina barata cerca de ti</title>
-<meta name="description" content="Gasolana te muestra las 3 gasolineras más baratas cerca de ti en México, con precios oficiales de la CNE corregidos por la comunidad desde la bomba. Ahora también con cargadores para autos eléctricos. Gratis.">
-<meta property="og:title" content="Gasolana · Gasolina barata cerca de ti">
-<meta property="og:description" content="Las 3 gasolineras más baratas cerca de ti. Precios oficiales, corregidos por la comunidad. Ahora también cargadores para autos eléctricos. Gratis.">
-<meta property="og:image" content="https://gasolana.com.mx/img/01-mapa.jpg">
+<title>Gasolana: gasolina barata cerca de ti | Precios de hoy en México</title>
+<meta name="description" content="Encuentra la gasolina más barata cerca de ti. Precios de hoy de Magna, Premium y Diésel en todo México y cargadores para autos eléctricos. App gratis.">
+<link rel="canonical" href="https://gasolana.com.mx/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gasolana">
+<meta property="og:locale" content="es_MX">
+<meta property="og:title" content="Gasolana: gasolina barata cerca de ti | Precios de hoy en México">
+<meta property="og:description" content="Encuentra la gasolina más barata cerca de ti. Precios de hoy de Magna, Premium y Diésel en todo México y cargadores para autos eléctricos. App gratis.">
+<meta property="og:image" content="https://gasolana.com.mx/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Gasolana: las 3 gasolineras más baratas cerca de ti">
 <meta property="og:url" content="https://gasolana.com.mx/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-itunes-app" content="app-id=6795410826">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "Organization", "name": "Gasolana", "url": "https://gasolana.com.mx/", "logo": "https://gasolana.com.mx/img/icon.png"}, {"@context": "https://schema.org", "@type": "WebSite", "name": "Gasolana", "url": "https://gasolana.com.mx/", "inLanguage": "es-MX"}, {"@context": "https://schema.org", "@type": "MobileApplication", "name": "Gasolana", "description": "Encuentra la gasolina más barata cerca de ti. Precios de hoy de Magna, Premium y Diésel en todo México y cargadores para autos eléctricos. App gratis.", "applicationCategory": "TravelApplication", "operatingSystem": "iOS, Android", "inLanguage": "es-MX", "url": "https://gasolana.com.mx/", "image": "https://gasolana.com.mx/img/icon.png", "screenshot": "https://gasolana.com.mx/img/01-mapa.jpg", "installUrl": ["https://apps.apple.com/mx/app/gasolana-gasolina-barata/id6795410826", "https://play.google.com/store/apps/details?id=com.gasolana.app"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "MXN"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Cómo sé cuál es la gasolina más barata cerca de mí?", "acceptedAnswer": {"@type": "Answer", "text": "Abre Gasolana con tu ubicación activada: te muestra en el mapa las 3 gasolineras más baratas a tu alrededor para Magna, Premium o Diésel, en el radio que elijas. También puedes ver el precio de hoy por ciudad en este sitio."}}, {"@type": "Question", "name": "¿De dónde salen los precios de la gasolina?", "acceptedAnswer": {"@type": "Answer", "text": "De los precios que cada gasolinera está obligada a reportar a la Comisión Nacional de Energía (CNE). Gasolana los actualiza cada 6 horas y, si la bomba marca otro precio, cualquier usuario registrado puede corregirlo desde la estación."}}, {"@type": "Question", "name": "¿Gasolana es gratis?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. Consultar precios es gratis y no necesitas crear una cuenta. La versión Pro es opcional: quita los anuncios y agrega la mejor opción con tráfico en vivo y alertas de precio."}}, {"@type": "Question", "name": "¿Funciona en mi ciudad?", "acceptedAnswer": {"@type": "Answer", "text": "Gasolana cubre todo México: más de 13,000 gasolineras con precio del día, en ciudades grandes y en carretera."}}, {"@type": "Question", "name": "¿Sirve para autos eléctricos?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. En el modo eléctrico la app muestra los cargadores públicos más cercanos, con su potencia, su tipo de conector y el tiempo estimado de carga. Hay más de 1,900 estaciones de carga en todo el país."}}, {"@type": "Question", "name": "¿Los precios son exactos?", "acceptedAnswer": {"@type": "Answer", "text": "Son los precios oficiales reportados por las gasolineras, así que casi siempre coinciden con la bomba. Cuando no, los reportes de otros conductores los corrigen durante 12 horas."}}]}]</script>
 <meta name="theme-color" content="#0A0E14">
 <link rel="icon" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
@@ -106,6 +116,14 @@
   .ev .avail { color: var(--secondary); font-size: 13px; margin: 18px 0 0; }
   .ev .avail b { color: var(--fg); }
 
+  .cities { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; }
+  .cities a { display: block; border: 1px solid var(--outline); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 8px 16px; font-size: 14px; }
+  .cities a:hover { text-decoration: none; border-color: var(--secondary); }
+  .cities .all a { color: var(--accent); }
+  .faq details { border: 1px solid var(--outline); background: var(--surface); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
+  .faq summary { cursor: pointer; font-weight: 600; font-size: 16px; }
+  .faq details p { margin: 10px 0 0; color: var(--secondary); font-size: 15px; max-width: 70ch; }
+
   .fine { border: 1px solid var(--outline); border-radius: 18px; padding: 20px 22px; background: var(--surface); color: var(--secondary); font-size: 13px; }
   .fine p { margin: 0 0 10px; } .fine p:last-child { margin: 0; }
   .fine b { color: var(--fg); }
@@ -133,6 +151,7 @@
     <a class="brand" href="/"><img src="img/icon.png" alt="" width="34" height="34">Gasolana</a>
     <nav>
       <a class="hide" href="#como">Cómo funciona</a>
+      <a class="hide" href="/precio-gasolina/">Precios por ciudad</a>
       <a class="hide" href="#electrico">Eléctricos</a>
       <a class="hide" href="#pro">Pro</a>
       <a href="privacidad.html">Privacidad</a>
@@ -144,7 +163,7 @@
     <div>
       <span class="eyebrow"><i></i> Precios oficiales actualizados cada 6 horas</span>
       <h1>¿En qué gasolinera <em>conviene cargar</em> hoy?</h1>
-      <p class="lead">Gasolana te muestra las 3 más baratas cerca de ti, con precios oficiales corregidos por la comunidad desde la bomba, y te dice cuál te conviene de verdad contando el tráfico.</p>
+      <p class="lead">Gasolana te muestra las 3 gasolineras más baratas cerca de ti, con precios oficiales corregidos por la comunidad desde la bomba, y te dice cuál te conviene de verdad contando el tráfico.</p>
       <div class="stores">
         <a class="store" href="https://apps.apple.com/mx/app/gasolana-gasolina-barata/id6795410826" rel="noopener" title="Descargar en App Store">
           <svg viewBox="0 0 24 24"><path d="M16.37 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.6.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.1.8 1.3 0 2.1-1.2 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7 0 0-2.7-1-2.7-4.1zM14.1 5.8c.6-.8 1.1-1.9.9-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.8-1.3z"/></svg>
@@ -158,7 +177,7 @@
       <p class="soon">Gratis. Sin registro para consultar. Hecha en México.</p>
       <a class="news" href="#electrico"><b>Nuevo</b> Cargadores para autos eléctricos →</a>
     </div>
-    <div class="phone"><img src="img/01-mapa.jpg" alt="Gasolana mostrando las 3 gasolineras más baratas en un mapa de la Ciudad de México"></div>
+    <div class="phone"><img src="img/01-mapa.jpg" width="497" height="1080" fetchpriority="high" alt="Gasolana mostrando las 3 gasolineras más baratas en un mapa de la Ciudad de México"></div>
   </section>
 
   <div class="strip">
@@ -194,7 +213,7 @@
         </div>
         <p class="avail"><b>Ya disponible en Android.</b> En iPhone llega en los próximos días con la versión 1.4.0.</p>
       </div>
-      <div class="phone"><img src="img/06-electrico.jpg" alt="Gasolana en modo eléctrico: mapa de la Ciudad de México con cargadores y su potencia en kW, y la lista de los más cercanos" loading="lazy"></div>
+      <div class="phone"><img src="img/06-electrico.jpg" width="497" height="1075" alt="Gasolana en modo eléctrico: mapa de la Ciudad de México con cargadores y su potencia en kW, y la lista de los más cercanos" loading="lazy"></div>
     </div>
   </section>
 
@@ -202,10 +221,10 @@
     <h2>Así se ve</h2>
     <p class="sub">Oscura, directa y sin anuncios encima del mapa.</p>
     <div class="shots">
-      <figure class="shot" style="margin:0"><img src="img/02-mapa-pro.jpg" alt="Mapa con sellos PROFECO y mejor opción con tráfico" loading="lazy"><figcaption><b>Mapa</b>Sellos PROFECO y mejor opción con tráfico</figcaption></figure>
-      <figure class="shot" style="margin:0"><img src="img/03-viaje.jpg" alt="Modo viaje con ruta y gasolineras de paso" loading="lazy"><figcaption><b>Viaje</b>Gasolineras de paso en tu ruta</figcaption></figure>
-      <figure class="shot" style="margin:0"><img src="img/04-reportar.jpg" alt="Pantalla para reportar el precio de la bomba" loading="lazy"><figcaption><b>Reportar</b>Corrige el precio en segundos</figcaption></figure>
-      <figure class="shot" style="margin:0"><img src="img/05-perfil.jpg" alt="Perfil con la bitácora de cargas y el ahorro del mes" loading="lazy"><figcaption><b>Perfil</b>Tus cargas y tu ahorro</figcaption></figure>
+      <figure class="shot" style="margin:0"><img src="img/02-mapa-pro.jpg" width="497" height="1080" alt="Mapa con sellos PROFECO y mejor opción con tráfico" loading="lazy"><figcaption><b>Mapa</b>Sellos PROFECO y mejor opción con tráfico</figcaption></figure>
+      <figure class="shot" style="margin:0"><img src="img/03-viaje.jpg" width="497" height="1080" alt="Modo viaje con ruta y gasolineras de paso" loading="lazy"><figcaption><b>Viaje</b>Gasolineras de paso en tu ruta</figcaption></figure>
+      <figure class="shot" style="margin:0"><img src="img/04-reportar.jpg" width="497" height="1080" alt="Pantalla para reportar el precio de la bomba" loading="lazy"><figcaption><b>Reportar</b>Corrige el precio en segundos</figcaption></figure>
+      <figure class="shot" style="margin:0"><img src="img/05-perfil.jpg" width="497" height="1080" alt="Perfil con la bitácora de cargas y el ahorro del mes" loading="lazy"><figcaption><b>Perfil</b>Tus cargas y tu ahorro</figcaption></figure>
     </div>
   </section>
 
@@ -230,6 +249,37 @@
     </div>
   </section>
 
+  <section id="ciudades">
+    <h2>Precio de la gasolina hoy, por ciudad</h2>
+    <p class="sub">El precio promedio de Magna, Premium y Diésel y las gasolineras más baratas de cada ciudad, actualizados todos los días.</p>
+    <ul class="cities">
+      <li><a href="/precio-gasolina/ciudad-de-mexico/">Gasolina en Ciudad de México</a></li>
+      <li><a href="/precio-gasolina/guadalajara/">Gasolina en Guadalajara</a></li>
+      <li><a href="/precio-gasolina/monterrey/">Gasolina en Monterrey</a></li>
+      <li><a href="/precio-gasolina/puebla/">Gasolina en Puebla</a></li>
+      <li><a href="/precio-gasolina/tijuana/">Gasolina en Tijuana</a></li>
+      <li><a href="/precio-gasolina/leon/">Gasolina en León</a></li>
+      <li><a href="/precio-gasolina/ciudad-juarez/">Gasolina en Ciudad Juárez</a></li>
+      <li><a href="/precio-gasolina/queretaro/">Gasolina en Querétaro</a></li>
+      <li><a href="/precio-gasolina/merida/">Gasolina en Mérida</a></li>
+      <li><a href="/precio-gasolina/toluca/">Gasolina en Toluca</a></li>
+      <li><a href="/precio-gasolina/pachuca/">Gasolina en Pachuca</a></li>
+      <li><a href="/precio-gasolina/cancun/">Gasolina en Cancún</a></li>
+      <li class="all"><a href="/precio-gasolina/">Ver todas las ciudades →</a></li>
+    </ul>
+  </section>
+
+  <section class="faq">
+    <h2>Preguntas frecuentes</h2>
+    <p class="sub">Lo que más nos preguntan sobre los precios y la app.</p>
+    <details><summary>¿Cómo sé cuál es la gasolina más barata cerca de mí?</summary><p>Abre Gasolana con tu ubicación activada: te muestra en el mapa las 3 gasolineras más baratas a tu alrededor para Magna, Premium o Diésel, en el radio que elijas. También puedes ver el precio de hoy por ciudad en este sitio.</p></details>
+    <details><summary>¿De dónde salen los precios de la gasolina?</summary><p>De los precios que cada gasolinera está obligada a reportar a la Comisión Nacional de Energía (CNE). Gasolana los actualiza cada 6 horas y, si la bomba marca otro precio, cualquier usuario registrado puede corregirlo desde la estación.</p></details>
+    <details><summary>¿Gasolana es gratis?</summary><p>Sí. Consultar precios es gratis y no necesitas crear una cuenta. La versión Pro es opcional: quita los anuncios y agrega la mejor opción con tráfico en vivo y alertas de precio.</p></details>
+    <details><summary>¿Funciona en mi ciudad?</summary><p>Gasolana cubre todo México: más de 13,000 gasolineras con precio del día, en ciudades grandes y en carretera.</p></details>
+    <details><summary>¿Sirve para autos eléctricos?</summary><p>Sí. En el modo eléctrico la app muestra los cargadores públicos más cercanos, con su potencia, su tipo de conector y el tiempo estimado de carga. Hay más de 1,900 estaciones de carga en todo el país.</p></details>
+    <details><summary>¿Los precios son exactos?</summary><p>Son los precios oficiales reportados por las gasolineras, así que casi siempre coinciden con la bomba. Cuando no, los reportes de otros conductores los corrigen durante 12 horas.</p></details>
+  </section>
+
   <section>
     <div class="fine">
       <p><b>De dónde salen los datos.</b> Los precios provienen de la información pública de la Comisión Nacional de Energía (CNE), que las gasolineras están obligadas a reportar: <a href="https://www.cne.gob.mx/ConsultaPrecios/Index.html" rel="noopener">cne.gob.mx</a>. Los sellos de litros completos provienen de la Procuraduría Federal del Consumidor (PROFECO): <a href="https://combustibles.profeco.gob.mx/" rel="noopener">combustibles.profeco.gob.mx</a>. Los horarios provienen de © colaboradores de OpenStreetMap. La ubicación de los cargadores eléctricos proviene del padrón público de la Comisión Federal de Electricidad (CFE), bajo licencia CC BY 4.0; su estado y precio son reportes de usuarios. Los precios también pueden ser corregidos por usuarios y pueden variar respecto a la bomba.</p>
@@ -242,34 +292,6 @@
     <div>© 2026 Gasolana · Hecha en México</div>
   </footer>
 </div>
-<script>
-// Anonymous visit counter for the owner's panel (see privacidad.html): a random
-// id kept in this browser, the day, and where the visit came from. No cookies,
-// no third party. The key is the public one the app ships.
-(() => {
-  try {
-    if (!/(^|\.)gasolana\.com\.mx$/.test(location.hostname)) return;
-    if (navigator.webdriver || /bot|crawl|spider|preview|lighthouse/i.test(navigator.userAgent)) return;
-    if (localStorage.getItem('gasolana-admin')) return; // the owner's own visits
-    const id = localStorage.getItem('gasolana-visitor') || crypto.randomUUID();
-    localStorage.setItem('gasolana-visitor', id);
-    const q = new URLSearchParams(location.search);
-    let source = q.get('utm_source') || '';
-    if (!source && document.referrer) {
-      const host = new URL(document.referrer).hostname.replace(/^www\./, '');
-      if (!/gasolana\.com\.mx$/.test(host)) source = host;
-    }
-    const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN5aGx0Zm9rdXVhYnlweXl5dnpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzMTgxNzAsImV4cCI6MjA5OTg5NDE3MH0.usaSNGJYyx5bONlW9mgDy6LC3c2_zgJxeXb7gLBblJI';
-    const log = (kind) => fetch('https://syhltfokuuabypyyyvzq.supabase.co/rest/v1/rpc/log_site_visit', {
-      method: 'POST', keepalive: true,
-      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_visitor: id, p_kind: kind, p_source: source || 'directo' }),
-    }).catch(() => {});
-    log('view');
-    document.querySelectorAll('a.store').forEach((a) =>
-      a.addEventListener('click', () => log(a.href.includes('apple.com') ? 'ios' : 'android')));
-  } catch {}
-})();
-</script>
+<script src="/visit.js" defer></script>
 </body>
 </html>
