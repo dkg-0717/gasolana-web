@@ -21,7 +21,17 @@
       body: JSON.stringify({ p_visitor: id, p_kind: kind, p_source: source || 'directo' }),
     }).catch(() => {});
     log('view');
-    document.querySelectorAll('a.store').forEach((a) =>
-      a.addEventListener('click', () => log(a.href.includes('apple.com') ? 'ios' : 'android')));
+    // Carry the source into the store links, so each store counts the installs
+    // per campaign (?utm_source=tiktok-hnc → App Store Connect "Campaigns" and
+    // Play Console acquisition). Apple needs the provider token (pt) from App
+    // Store Connect; until it is set the App Store link stays as it is.
+    const PT = '';
+    const ct = source.replace(/[^a-z0-9._-]/gi, '').slice(0, 40);
+    document.querySelectorAll('a.store').forEach((a) => {
+      const ios = a.href.includes('apple.com');
+      if (ct && ios && PT) a.href = `https://apps.apple.com/app/apple-store/id6795410826?pt=${PT}&ct=${ct}&mt=8`;
+      if (ct && !ios) a.href += '&referrer=' + encodeURIComponent(`utm_source=${ct}&utm_medium=web`);
+      a.addEventListener('click', () => log(ios ? 'ios' : 'android'));
+    });
   } catch {}
 })();
