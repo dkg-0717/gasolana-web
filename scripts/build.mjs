@@ -353,9 +353,11 @@ ${[...evLive].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((c) => `<tr
 }
 
 // Hoy No Circula. Same fixed calendar as the app (src/services/hncRules.ts):
-// change them together. The page is rebuilt every day at 00:40 in Mexico City,
-// so "today" in it is the day of the build. A contingency cannot be computed
-// and can start any afternoon, so the page asks for it when it is opened.
+// change them together. The daily build runs hours late and at no fixed time
+// (GitHub's schedule), so the day written at build time is only a fallback:
+// the page works out today and tomorrow again when it is opened, with these
+// same functions, and its title carries no date. A contingency cannot be
+// computed and can start any afternoon, so the page asks for that too.
 const HNC = { 1: ['amarillo', 5, 6, 'enero y febrero', 'julio y agosto'], 2: ['rosa', 7, 8, 'febrero y marzo', 'agosto y septiembre'], 3: ['rojo', 3, 4, 'marzo y abril', 'septiembre y octubre'], 4: ['verde', 1, 2, 'abril y mayo', 'octubre y noviembre'], 5: ['azul', 9, 0, 'mayo y junio', 'noviembre y diciembre'] };
 const HNC_DAY = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 // d: a date at noon UTC standing for that calendar day in Mexico City.
@@ -388,10 +390,10 @@ function hncPage() {
   ];
   const who = [hncWho(today), hncWho(tomorrow)];
   const body = `  <h1>Hoy No Circula: quién no circula hoy y mañana</h1>
-  <p class="lead">Actualizado el ${dayName(today)}. Calendario del Hoy No Circula en la Ciudad de México y el Estado de México, por engomado, terminación de placa y holograma.</p>
+  <p class="lead">Calendario del Hoy No Circula en la Ciudad de México y el Estado de México, por engomado, terminación de placa y holograma.</p>
   <div class="alert" id="contingencia" hidden><b>Contingencia ambiental.</b> <span></span> <a href="https://www.gob.mx/comisionambiental" rel="noopener">Ver el comunicado oficial</a></div>
-  <div class="today"><span>Hoy, ${dayName(today)}</span><b>${cap(who[0])}.</b></div>
-  <div class="today"><span>Mañana, ${dayName(tomorrow)}</span><b>${cap(who[1])}.</b></div>
+  <div class="today" id="hoy"><span>Hoy, ${dayName(today)}</span><b>${cap(who[0])}.</b></div>
+  <div class="today" id="manana"><span>Mañana, ${dayName(tomorrow)}</span><b>${cap(who[1])}.</b></div>
   <p>La restricción aplica de las 5:00 a las 22:00 horas. Los autos con holograma 00 y 0, los eléctricos y los híbridos circulan todos los días, salvo que haya contingencia ambiental.</p>
   <h2>Calendario del Hoy No Circula por día</h2>
   <div class="tablewrap"><table>
@@ -416,6 +418,15 @@ ${faq.map(([q, a]) => `  <details><summary>${q}</summary><p>${a}</p></details>`)
   // The alert in force for the Zócalo, straight from the database the app uses.
   const script = `
 <script>
+const HNC = ${JSON.stringify(HNC)};
+${hncWho}
+const mxDay = ${mxDay};
+const dayName = ${dayName};
+[['hoy', 'Hoy', 0], ['manana', 'Mañana', 1]].forEach(([id, label, plus]) => {
+  const d = mxDay(plus), who = hncWho(d), box = document.getElementById(id);
+  box.querySelector('span').textContent = label + ', ' + dayName(d);
+  box.querySelector('b').textContent = who[0].toUpperCase() + who.slice(1) + '.';
+});
 fetch('${API}contingency_current', { method: 'POST', headers: { apikey: '${KEY}', Authorization: 'Bearer ${KEY}', 'Content-Type': 'application/json' }, body: '{"lat":19.4326,"lng":-99.1332}' })
   .then((r) => r.json()).then(([n]) => {
     if (!n) return;
@@ -427,8 +438,8 @@ fetch('${API}contingency_current', { method: 'POST', headers: { apikey: '${KEY}'
 </script>`;
   return page({
     path: '/hoy-no-circula/', body, script,
-    title: `Hoy No Circula ${dayName(today)}: qué autos no circulan hoy y mañana`,
-    description: `Hoy ${dayName(today)} ${who[0].split(':')[0]}. Calendario por engomado, placa y holograma, sábados y contingencia en CDMX y Edomex.`,
+    title: 'Hoy No Circula: qué autos no circulan hoy y mañana en CDMX y Edomex',
+    description: 'Consulta qué autos no circulan hoy y mañana según su engomado, placa y holograma. Calendario del Hoy No Circula, sábados, verificación y contingencia en CDMX y Edomex.',
     crumbs: [['Gasolana', '/'], ['Hoy No Circula', '/hoy-no-circula/']],
     cta: ['Que te lo recuerde tu teléfono', 'En la app de Gasolana pones el último número de tu placa y tu holograma, y te avisa la noche anterior a tu descanso, cuando te toca verificar y cuando se activa una contingencia. Gratis, sin cuenta, y tu placa no sale de tu teléfono.'],
     fine: 'Calendario del programa Hoy No Circula de la <a href="https://www.sedema.cdmx.gob.mx/programas/programa/hoy-no-circula" rel="noopener">Secretaría del Medio Ambiente de la Ciudad de México (SEDEMA)</a>; las contingencias las declara la <a href="https://www.gob.mx/comisionambiental" rel="noopener">Comisión Ambiental de la Megalópolis (CAMe)</a>. En días festivos y contingencias las restricciones pueden cambiar: confirma en la fuente oficial. Gasolana es una aplicación independiente: no está afiliada a la SEDEMA, a la CAMe ni a ninguna entidad del Gobierno de México.',
