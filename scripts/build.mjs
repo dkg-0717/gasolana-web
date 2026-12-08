@@ -1,6 +1,6 @@
 // Builds the site into _site/: the hand-written pages as they are, plus one
 // page per city with the day's fuel prices, one per city with its chargers for
-// electric cars, their indexes and the sitemap.
+// electric cars, their indexes, the Hoy No Circula page and the sitemap.
 // The deploy workflow runs it on every push and once a day. No dependencies.
 //
 //   node scripts/build.mjs                      real data, with the public key
@@ -165,6 +165,9 @@ td.price{font-weight:700}tr:first-child td.price{color:var(--accent)}
 footer{margin-top:28px;padding:22px 0 40px;border-top:1px solid var(--outline);color:var(--secondary);font-size:13px;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
 footer a{color:var(--secondary);margin-right:16px}
 td.plugs{white-space:nowrap}
+.alert{border:1px solid #F59E0B;background:rgba(245,158,11,.12);border-radius:16px;padding:14px 18px;margin:0 0 18px}.alert a{color:#FBBF24;text-decoration:underline}
+.today{border:1px solid var(--outline);background:var(--surface);border-radius:16px;padding:16px 18px;margin:0 0 12px}.today span{color:var(--secondary);font-size:13px;display:block}.today b{font-size:18px}
+details{border-top:1px solid var(--outline);padding:12px 0}summary{cursor:pointer;font-weight:600}
 .ev{--accent:#60A5FA}.ev .cta{border-color:rgba(59,130,246,.45)}
 .tag{display:inline-block;border:1px solid rgba(59,130,246,.45);background:rgba(59,130,246,.14);color:#93C5FD;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;margin-left:6px;vertical-align:middle}
 @media(max-width:640px){.stats{grid-template-columns:1fr}nav .hide{display:none}th,td{padding:10px 9px}table{font-size:14px}td.plugs{white-space:normal}}
@@ -173,11 +176,11 @@ td.plugs{white-space:nowrap}
 const GAS_CTA = ['¿Y la que te queda más cerca?', 'La app de Gasolana te muestra las 3 gasolineras más baratas alrededor de donde estás, con el precio corregido por otros conductores desde la bomba. Gratis y sin registro para consultar.'];
 const EV_CTA = ['Llévalo en el coche', 'En la app de Gasolana eliges «Eléctrico» en Perfil y ves los cargadores más cercanos a donde estás, filtrados por tu conector, y dónde cargar rápido en un viaje. Gratis y sin registro para consultar.'];
 
-function page({ path, title, description, crumbs, body, ev: isEv = false }) {
-  const [ctaTitle, ctaText] = isEv ? EV_CTA : GAS_CTA;
-  const fine = isEv
+function page({ path, title, description, crumbs, body, ev: isEv = false, cta, fine: ownFine, ld: moreLd = [], script = '' }) {
+  const [ctaTitle, ctaText] = cta ?? (isEv ? EV_CTA : GAS_CTA);
+  const fine = ownFine ?? (isEv
     ? 'Ubicación de los cargadores: padrón público de la Comisión Federal de Electricidad (CFE), licencia CC BY 4.0. La disponibilidad y el precio pueden cambiar; confirma antes de salir. Gasolana es una aplicación independiente: no está afiliada a la CFE ni a ninguna entidad del Gobierno de México.'
-    : `Precios oficiales que las gasolineras reportan a la Comisión Nacional de Energía (CNE), actualizados el ${dateLong}. Pueden variar respecto a la bomba. Gasolana es una aplicación independiente: no está afiliada a la CNE ni a ninguna entidad del Gobierno de México.`;
+    : `Precios oficiales que las gasolineras reportan a la Comisión Nacional de Energía (CNE), actualizados el ${dateLong}. Pueden variar respecto a la bomba. Gasolana es una aplicación independiente: no está afiliada a la CNE ni a ninguna entidad del Gobierno de México.`);
   const ld = {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: crumbs.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + href })),
@@ -205,13 +208,13 @@ function page({ path, title, description, crumbs, body, ev: isEv = false }) {
 <link rel="icon" href="/img/icon.png">
 <link rel="apple-touch-icon" href="/img/icon.png">
 <style>${CSS}</style>
-<script type="application/ld+json">${JSON.stringify(ld)}</script>
+<script type="application/ld+json">${JSON.stringify([ld, ...moreLd])}</script>
 </head>
 <body${isEv ? ' class="ev"' : ''}>
 <div class="wrap">
   <header>
     <a class="brand" href="/"><img src="/img/icon.png" alt="" width="34" height="34">Gasolana</a>
-    <nav><a class="hide" href="/precio-gasolina/">Precio de la gasolina</a><a class="hide" href="/cargadores/">Cargadores</a><a href="/">La app</a></nav>
+    <nav><a class="hide" href="/precio-gasolina/">Precio de la gasolina</a><a class="hide" href="/cargadores/">Cargadores</a><a class="hide" href="/hoy-no-circula/">Hoy No Circula</a><a href="/">La app</a></nav>
   </header>
   <main>
   <p class="crumbs">${crumbs.map(([name, href], i) => (i < crumbs.length - 1 ? `<a href="${href}">${esc(name)}</a> › ` : esc(name))).join('')}</p>
@@ -224,11 +227,11 @@ ${body}
   <p class="fine">${fine}</p>
   </main>
   <footer>
-    <div><a href="/">Gasolana</a><a href="/precio-gasolina/">Precio de la gasolina</a><a href="/cargadores/">Cargadores</a><a href="/privacidad.html">Privacidad</a></div>
+    <div><a href="/">Gasolana</a><a href="/precio-gasolina/">Precio de la gasolina</a><a href="/cargadores/">Cargadores</a><a href="/hoy-no-circula/">Hoy No Circula</a><a href="/privacidad.html">Privacidad</a></div>
     <div>© ${updated.getUTCFullYear()} Gasolana · Hecha en México</div>
   </footer>
 </div>
-<script src="/visit.js" defer></script>
+<script src="/visit.js" defer></script>${script}
 </body>
 </html>
 `;
@@ -349,6 +352,90 @@ ${[...evLive].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((c) => `<tr
   });
 }
 
+// Hoy No Circula. Same fixed calendar as the app (src/services/hncRules.ts):
+// change them together. The page is rebuilt every day at 00:40 in Mexico City,
+// so "today" in it is the day of the build. A contingency cannot be computed
+// and can start any afternoon, so the page asks for it when it is opened.
+const HNC = { 1: ['amarillo', 5, 6, 'enero y febrero', 'julio y agosto'], 2: ['rosa', 7, 8, 'febrero y marzo', 'agosto y septiembre'], 3: ['rojo', 3, 4, 'marzo y abril', 'septiembre y octubre'], 4: ['verde', 1, 2, 'abril y mayo', 'octubre y noviembre'], 5: ['azul', 9, 0, 'mayo y junio', 'noviembre y diciembre'] };
+const HNC_DAY = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+// d: a date at noon UTC standing for that calendar day in Mexico City.
+function hncWho(d) {
+  const dow = d.getUTCDay();
+  if (dow === 0) return 'circulan todos los autos: los domingos no hay Hoy No Circula';
+  if (dow < 6) { const [color, a, b] = HNC[dow]; return `no circulan los autos con engomado ${color} (placa terminada en ${a} o ${b}) y holograma 1 o 2`; }
+  const nth = Math.ceil(d.getUTCDate() / 7);
+  if (nth === 5) return 'no circulan los autos con holograma 2; los de holograma 1 sí circulan por ser quinto sábado del mes';
+  return `no circulan los autos con holograma 2 ni los de holograma 1 con placa terminada en número ${nth % 2 ? 'impar (1, 3, 5, 7, 9)' : 'par (0, 2, 4, 6, 8)'}`;
+}
+const mxDay = (plus = 0) => { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date()).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + plus, 12)); };
+const dayName = (d) => new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d).replace(',', '');
+assert.match(hncWho(new Date(Date.UTC(2026, 11, 8, 12))), /rosa \(placa terminada en 7 o 8\)/);
+assert.match(hncWho(new Date(Date.UTC(2026, 11, 12, 12))), /número par/);
+assert.match(hncWho(new Date(Date.UTC(2026, 11, 5, 12))), /número impar/);
+assert.match(hncWho(new Date(Date.UTC(2026, 9, 31, 12))), /quinto sábado/);
+assert.match(hncWho(new Date(Date.UTC(2026, 11, 13, 12))), /domingos/);
+
+function hncPage() {
+  const today = mxDay(), tomorrow = mxDay(1);
+  const cap = (t) => t[0].toUpperCase() + t.slice(1);
+  const faq = [
+    ['¿A qué hora aplica el Hoy No Circula?', 'De las 5:00 a las 22:00 horas, de lunes a sábado. Los domingos circulan todos los autos.'],
+    ['¿Qué autos están exentos del Hoy No Circula?', 'Los que tienen holograma 00 o 0 circulan todos los días, igual que los eléctricos y los híbridos con holograma exento. Los de holograma 1 descansan un día entre semana y dos sábados al mes; los de holograma 2, un día entre semana y todos los sábados.'],
+    ['¿Qué sábados descansa el holograma 1?', 'El primer y el tercer sábado del mes descansan las placas terminadas en número impar; el segundo y el cuarto, las terminadas en número par. Si el mes tiene quinto sábado, ese día el holograma 1 circula.'],
+    ['¿Dónde aplica el Hoy No Circula?', 'En las 16 alcaldías de la Ciudad de México y en los municipios conurbados del Estado de México. El Valle de Toluca y Santiago Tianguistenco usan el mismo calendario.'],
+    ['¿Qué cambia cuando hay contingencia ambiental?', 'La Comisión Ambiental de la Megalópolis (CAMe) amplía las restricciones y pueden descansar también autos con holograma 0 y 00. La lista cambia en cada contingencia y no se puede saber de antemano: hay que leer el comunicado oficial del día.'],
+    ['¿El Hoy No Circula aplica en días festivos?', 'La autoridad puede suspenderlo en algunos días festivos y lo anuncia unos días antes. Si es festivo, confirma en la fuente oficial.'],
+  ];
+  const who = [hncWho(today), hncWho(tomorrow)];
+  const body = `  <h1>Hoy No Circula: quién no circula hoy y mañana</h1>
+  <p class="lead">Actualizado el ${dayName(today)}. Calendario del Hoy No Circula en la Ciudad de México y el Estado de México, por engomado, terminación de placa y holograma.</p>
+  <div class="alert" id="contingencia" hidden><b>Contingencia ambiental.</b> <span></span> <a href="https://www.gob.mx/comisionambiental" rel="noopener">Ver el comunicado oficial</a></div>
+  <div class="today"><span>Hoy, ${dayName(today)}</span><b>${cap(who[0])}.</b></div>
+  <div class="today"><span>Mañana, ${dayName(tomorrow)}</span><b>${cap(who[1])}.</b></div>
+  <p>La restricción aplica de las 5:00 a las 22:00 horas. Los autos con holograma 00 y 0, los eléctricos y los híbridos circulan todos los días, salvo que haya contingencia ambiental.</p>
+  <h2>Calendario del Hoy No Circula por día</h2>
+  <div class="tablewrap"><table>
+<thead><tr><th>Día</th><th>Engomado</th><th>Placa termina en</th><th>Holograma</th></tr></thead>
+<tbody>
+${[1, 2, 3, 4, 5].map((d) => `<tr><td>${HNC_DAY[d]}</td><td>${cap(HNC[d][0])}</td><td>${HNC[d][1]} y ${HNC[d][2]}</td><td>1 y 2</td></tr>`).join('\n')}
+<tr><td>Sábado<small>1.º y 3.º del mes</small></td><td>Todos</td><td>Impar: 1, 3, 5, 7 y 9</td><td>1 (el 2 descansa todos los sábados)</td></tr>
+<tr><td>Sábado<small>2.º y 4.º del mes</small></td><td>Todos</td><td>Par: 0, 2, 4, 6 y 8</td><td>1 (el 2 descansa todos los sábados)</td></tr>
+<tr><td>Domingo</td><td colspan="3">Circulan todos</td></tr>
+</tbody></table></div>
+  <h2>Hoy No Circula y contingencia ambiental</h2>
+  <p>Cuando la Comisión Ambiental de la Megalópolis activa una contingencia, al día siguiente descansan más autos que los del calendario normal, incluidos algunos con holograma 0 y 00. Esa lista cambia en cada contingencia, así que ninguna tabla fija sirve: lo que vale es el comunicado oficial. Si hay una contingencia vigente, esta página la muestra arriba con el enlace al comunicado.</p>
+  <h2>Calendario de verificación vehicular</h2>
+  <div class="tablewrap"><table>
+<thead><tr><th>Engomado</th><th>Placa termina en</th><th>Primer semestre</th><th>Segundo semestre</th></tr></thead>
+<tbody>
+${[1, 2, 3, 4, 5].map((d) => `<tr><td>${cap(HNC[d][0])}</td><td>${HNC[d][1]} y ${HNC[d][2]}</td><td>${cap(HNC[d][3])}</td><td>${cap(HNC[d][4])}</td></tr>`).join('\n')}
+</tbody></table></div>
+  <h2>Preguntas frecuentes</h2>
+${faq.map(([q, a]) => `  <details><summary>${q}</summary><p>${a}</p></details>`).join('\n')}
+  <p>¿Vas a cargar gasolina? Mira el <a href="/precio-gasolina/ciudad-de-mexico/">precio de la gasolina hoy en Ciudad de México</a> y en <a href="/precio-gasolina/">otras ciudades</a>.</p>`;
+  // The alert in force for the Zócalo, straight from the database the app uses.
+  const script = `
+<script>
+fetch('${API}contingency_current', { method: 'POST', headers: { apikey: '${KEY}', Authorization: 'Bearer ${KEY}', 'Content-Type': 'application/json' }, body: '{"lat":19.4326,"lng":-99.1332}' })
+  .then((r) => r.json()).then(([n]) => {
+    if (!n) return;
+    const box = document.getElementById('contingencia');
+    box.querySelector('span').textContent = n.body;
+    if (String(n.url).startsWith('https://www.gob.mx/')) box.querySelector('a').href = n.url;
+    box.hidden = false;
+  }).catch(() => {});
+</script>`;
+  return page({
+    path: '/hoy-no-circula/', body, script,
+    title: `Hoy No Circula ${dayName(today)}: qué autos no circulan hoy y mañana`,
+    description: `Hoy ${dayName(today)} ${who[0].split(':')[0]}. Calendario por engomado, placa y holograma, sábados y contingencia en CDMX y Edomex.`,
+    crumbs: [['Gasolana', '/'], ['Hoy No Circula', '/hoy-no-circula/']],
+    cta: ['Que te lo recuerde tu teléfono', 'En la app de Gasolana pones el último número de tu placa y tu holograma, y te avisa la noche anterior a tu descanso, cuando te toca verificar y cuando se activa una contingencia. Gratis, sin cuenta, y tu placa no sale de tu teléfono.'],
+    fine: 'Calendario del programa Hoy No Circula de la <a href="https://www.sedema.cdmx.gob.mx/programas/programa/hoy-no-circula" rel="noopener">Secretaría del Medio Ambiente de la Ciudad de México (SEDEMA)</a>; las contingencias las declara la <a href="https://www.gob.mx/comisionambiental" rel="noopener">Comisión Ambiental de la Megalópolis (CAMe)</a>. En días festivos y contingencias las restricciones pueden cambiar: confirma en la fuente oficial. Gasolana es una aplicación independiente: no está afiliada a la SEDEMA, a la CAMe ni a ninguna entidad del Gobierno de México.',
+    ld: [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }],
+  });
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 for (const f of STATIC) await cp(f, `${OUT}/${f}`, { recursive: true });
@@ -364,7 +451,9 @@ for (const c of evLive) {
   await mkdir(`${OUT}/cargadores/${c.slug}`, { recursive: true });
   await writeFile(`${OUT}/cargadores/${c.slug}/index.html`, evCityPage(c));
 }
-const urls = ['/', '/precio-gasolina/', ...live.map((c) => `/precio-gasolina/${c.slug}/`), '/cargadores/', ...evLive.map((c) => `/cargadores/${c.slug}/`), '/privacidad.html'];
+await mkdir(`${OUT}/hoy-no-circula`, { recursive: true });
+await writeFile(`${OUT}/hoy-no-circula/index.html`, hncPage());
+const urls = ['/', '/hoy-no-circula/', '/precio-gasolina/', ...live.map((c) => `/precio-gasolina/${c.slug}/`), '/cargadores/', ...evLive.map((c) => `/cargadores/${c.slug}/`), '/privacidad.html'];
 await writeFile(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${ORIGIN}${u}</loc><lastmod>${dateIso}</lastmod></url>`).join('\n')}
