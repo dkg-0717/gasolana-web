@@ -250,7 +250,7 @@ function cityPage(c) {
   const near = live.filter((o) => o !== c).sort((a, b) => km(c, a) - km(c, b)).slice(0, 8);
   const others = FUELS.slice(1).filter(([k]) => f[k] && c.d.cheapest[k]?.length);
   const title = `Precio de la gasolina hoy en ${c.name}: Magna desde ${money(m.min)}`;
-  const description = `Gasolina Magna en ${c.name} hoy: promedio ${money(m.avg)}, la más barata ${money(m.min)}.${others.map(([k, n]) => ` ${n} ${money(f[k].avg)}.`).join('')} Las ${c.d.cheapest.regular.length} gasolineras más baratas de ${c.d.stations}, con precios oficiales.`;
+  const description = `Gasolina barata en ${c.name} hoy: Magna desde ${money(m.min)}, promedio ${money(m.avg)}.${others.map(([k, n]) => ` ${n} ${money(f[k].avg)}.`).join('')} Las ${c.d.cheapest.regular.length} gasolineras más baratas de ${c.d.stations}, con precios oficiales.`;
   const body = `  <h1>Precio de la gasolina hoy en ${esc(c.name)}</h1>
   <p class="lead">Actualizado el ${dateLong}. Precios oficiales de ${c.d.stations} gasolineras de ${esc(c.name)}${c.state === c.name ? '' : ', ' + esc(c.state)}.</p>
   <div class="stats">
@@ -260,7 +260,7 @@ ${FUELS.filter(([k]) => f[k]).map(([k, n]) => `    <div class="stat"><span>${n} 
     ? `En ${esc(c.name)} la Magna cuesta en promedio ${money(m.avg)} por litro. La gasolinera más barata la vende en ${money(m.min)} y la más cara en ${money(m.max)}: ${money(gap)} de diferencia por litro, que en un tanque de ${TANK_L} litros son ${money(gap * TANK_L)}.`
     : `En ${esc(c.name)} la Magna cuesta en promedio ${money(m.avg)} por litro y casi todas las gasolineras la venden al mismo precio.`}
   De las ${live.length} ciudades que seguimos, ${esc(c.name)} es la número ${rank} con la Magna más barata.</p>
-  <h2>Las ${c.d.cheapest.regular.length} gasolineras con la Magna más barata en ${esc(c.name)}</h2>
+  <h2>Gasolina barata en ${esc(c.name)}: las ${c.d.cheapest.regular.length} gasolineras con la Magna más barata</h2>
   ${table(c.d.cheapest.regular)}
 ${others.map(([k, n]) => `  <h2>${n} más barata en ${esc(c.name)}</h2>
   ${table(c.d.cheapest[k])}`).join('\n')}
@@ -278,12 +278,12 @@ function indexPage() {
   const avg = (k) => { const v = live.filter((c) => c.d.fuels[k]); return v.reduce((s, c) => s + Number(c.d.fuels[k].avg), 0) / v.length; };
   const cell = (c, k) => (c.d.fuels[k] ? money(c.d.fuels[k].avg) : '–');
   const body = `  <h1>Precio de la gasolina hoy en México, por ciudad</h1>
-  <p class="lead">Actualizado el ${dateLong}. Precio promedio de Magna, Premium y Diésel en ${live.length} ciudades, con las gasolineras más baratas de cada una.</p>
+  <p class="lead">Actualizado el ${dateLong}. Dónde hay gasolina barata hoy: precio promedio de Magna, Premium y Diésel en ${live.length} ciudades, con las gasolineras más baratas de cada una.</p>
   <div class="stats">
 ${FUELS.map(([k, n]) => `    <div class="stat"><span>${n} · promedio de las ${live.length} ciudades</span><b>${money(avg(k))}</b><span>por litro</span></div>`).join('\n')}
   </div>
   <p>Hoy la Magna más barata en promedio está en <a href="/precio-gasolina/${cheap.slug}/">${esc(cheap.name)}</a> (${money(cheap.d.fuels.regular.avg)}) y la más cara en <a href="/precio-gasolina/${dear.slug}/">${esc(dear.name)}</a> (${money(dear.d.fuels.regular.avg)}). Toca una ciudad para ver sus gasolineras más baratas.</p>
-  <h2>Precio promedio por ciudad</h2>
+  <h2>Gasolina barata y precio promedio por ciudad</h2>
   <div class="tablewrap"><table>
 <thead><tr><th>Ciudad</th><th class="n">Magna</th><th class="n">Magna más barata</th><th class="n">Premium</th><th class="n">Diésel</th></tr></thead>
 <tbody>
