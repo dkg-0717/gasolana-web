@@ -308,7 +308,9 @@ function evCityPage(c) {
   const p = plugs(c.list), top = c.list[0], total = p.reduce((s, [, n]) => s + n, 0);
   const near = evLive.filter((o) => o !== c).sort((a, b) => km(c, a) - km(c, b)).slice(0, 8);
   const labels = p.map(([t]) => CONNECTOR[t] ?? t);
-  const title = `Cargadores para autos eléctricos en ${c.name}: ${c.list.length} estaciones de carga`;
+  // Google cuts titles near 70 characters: long city names drop the last words.
+  const full = `Cargadores para autos eléctricos en ${c.name}: ${c.list.length} estaciones de carga`;
+  const title = full.length <= 70 ? full : full.replace(/ de carga$/, '');
   const description = `${c.list.length} electrolineras y estaciones de carga para autos eléctricos en ${c.name}${c.fast ? `, ${c.fast} de carga rápida` : ''}. Conectores ${labels.slice(0, 4).join(', ')}. Dirección, potencia en kW y mapa de cada una.`;
   const body = `  <h1>Cargadores para autos eléctricos en ${esc(c.name)}</h1>
   <p class="lead">${c.list.length} electrolineras, o estaciones de carga públicas, en ${esc(c.name)}${c.state === c.name ? '' : ', ' + esc(c.state)}, con su conector, su potencia y cómo llegar.</p>
@@ -354,7 +356,7 @@ ${[...evLive].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((c) => `<tr
 </tbody></table></div>`;
   return page({
     ev: true, path: '/cargadores/', body,
-    title: `Cargadores para autos eléctricos en México: ${ev.length.toLocaleString('en-US')} estaciones por ciudad`,
+    title: `Cargadores para autos eléctricos en México: ${ev.length.toLocaleString('en-US')} estaciones`,
     description: `Dónde cargar un auto eléctrico en México: ${ev.length.toLocaleString('en-US')} electrolineras y estaciones de carga públicas en ${evLive.length} ciudades, ${fast} de carga rápida, con conector, potencia en kW y mapa.`,
     crumbs: [['Gasolana', '/'], ['Cargadores', '/cargadores/']],
   });
