@@ -165,6 +165,7 @@ td.price{font-weight:700}tr:first-child td.price{color:var(--accent)}
 footer{margin-top:28px;padding:22px 0 40px;border-top:1px solid var(--outline);color:var(--secondary);font-size:13px;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
 footer a{color:var(--secondary);margin-right:16px}
 td.plugs{white-space:nowrap}
+.cta.top{margin:18px 0 6px;padding:16px 18px}.cta.top p{margin:0 0 12px;color:var(--fg);font-size:15px}
 .alert{border:1px solid #F59E0B;background:rgba(245,158,11,.12);border-radius:16px;padding:14px 18px;margin:0 0 18px}.alert a{color:#FBBF24;text-decoration:underline}
 .today{border:1px solid var(--outline);background:var(--surface);border-radius:16px;padding:16px 18px;margin:0 0 12px}.today span{color:var(--secondary);font-size:13px;display:block}.today b{font-size:18px}
 details{border-top:1px solid var(--outline);padding:12px 0}summary{cursor:pointer;font-weight:600}
@@ -237,6 +238,11 @@ ${body}
 `;
 }
 
+// The same store buttons, right under the figures: in the first week of search
+// traffic only 3 of 83 visitors from Google reached the ones at the foot of the
+// page (site_visits, 2026-12-09).
+const topCta = (text) => `<div class="cta top"><p>${text}</p>${STORES}</div>`;
+
 const rows = (list) => list.map((e, i) => `<tr><td>${i + 1}</td><td>${esc(names[e.id] ?? 'Gasolinera')}${e.brand ? `<small>${esc(e.brand)}</small>` : ''}</td><td class="n price">${money(e.price)}</td><td class="n"><a href="https://www.google.com/maps/search/?api=1&amp;query=${e.lat},${e.lng}" rel="nofollow noopener">Mapa</a></td></tr>`).join('\n');
 const table = (list) => `<div class="tablewrap"><table>
 <thead><tr><th>#</th><th>Gasolinera</th><th class="n">Por litro</th><th class="n">Ver</th></tr></thead>
@@ -256,6 +262,7 @@ function cityPage(c) {
   <div class="stats">
 ${FUELS.filter(([k]) => f[k]).map(([k, n]) => `    <div class="stat"><span>${n} · promedio</span><b>${money(f[k].avg)}</b><span>De ${money(f[k].min)} a ${money(f[k].max)} por litro</span></div>`).join('\n')}
   </div>
+  ${topCta('<b>¿Y la más barata cerca de ti?</b> La app de Gasolana te muestra las 3 gasolineras más baratas alrededor de donde estás. Gratis y sin registro.')}
   <p>${gap >= 0.1
     ? `En ${esc(c.name)} la Magna cuesta en promedio ${money(m.avg)} por litro. La gasolinera más barata la vende en ${money(m.min)} y la más cara en ${money(m.max)}: ${money(gap)} de diferencia por litro, que en un tanque de ${TANK_L} litros son ${money(gap * TANK_L)}.`
     : `En ${esc(c.name)} la Magna cuesta en promedio ${money(m.avg)} por litro y casi todas las gasolineras la venden al mismo precio.`}
@@ -302,19 +309,20 @@ function evCityPage(c) {
   const near = evLive.filter((o) => o !== c).sort((a, b) => km(c, a) - km(c, b)).slice(0, 8);
   const labels = p.map(([t]) => CONNECTOR[t] ?? t);
   const title = `Cargadores para autos eléctricos en ${c.name}: ${c.list.length} estaciones de carga`;
-  const description = `${c.list.length} estaciones de carga para autos eléctricos en ${c.name}${c.fast ? `, ${c.fast} de carga rápida` : ''}. Conectores ${labels.slice(0, 4).join(', ')}. Dirección, potencia en kW y mapa de cada una.`;
+  const description = `${c.list.length} electrolineras y estaciones de carga para autos eléctricos en ${c.name}${c.fast ? `, ${c.fast} de carga rápida` : ''}. Conectores ${labels.slice(0, 4).join(', ')}. Dirección, potencia en kW y mapa de cada una.`;
   const body = `  <h1>Cargadores para autos eléctricos en ${esc(c.name)}</h1>
-  <p class="lead">${c.list.length} estaciones de carga públicas en ${esc(c.name)}${c.state === c.name ? '' : ', ' + esc(c.state)}, con su conector, su potencia y cómo llegar.</p>
+  <p class="lead">${c.list.length} electrolineras, o estaciones de carga públicas, en ${esc(c.name)}${c.state === c.name ? '' : ', ' + esc(c.state)}, con su conector, su potencia y cómo llegar.</p>
   <div class="stats">
     <div class="stat"><span>Estaciones de carga</span><b>${c.list.length}</b><span>${total} conectores en total</span></div>
     <div class="stat"><span>Con carga rápida</span><b>${c.fast}</b><span>${FAST_KW} kW o más</span></div>
     <div class="stat"><span>Más potente</span><b>${maxKw(top)} kW</b><span>${esc(evName(top.name))}</span></div>
   </div>
+  ${topCta('<b>¿Cuál te queda más cerca?</b> La app de Gasolana te muestra los cargadores más cercanos a donde estás y los filtra por tu conector. Gratis.')}
   <p>En ${esc(c.name)} hay ${c.list.length} estaciones de carga para autos eléctricos con ${total} conectores. ${c.fast
     ? `${c.fast === 1 ? 'Una ofrece' : c.fast + ' ofrecen'} carga rápida, de ${FAST_KW} kW o más; el resto es carga lenta o media, para dejar el coche unas horas.`
     : 'Ninguna es de carga rápida todavía: son de carga lenta o media, para dejar el coche unas horas.'}
   El conector más común es ${labels[0]} (${p[0][1]})${p[1] ? `, seguido de ${labels[1]} (${p[1][1]})` : ''}.</p>
-  <h2>Estaciones de carga en ${esc(c.name)}</h2>
+  <h2>Electrolineras y estaciones de carga en ${esc(c.name)}</h2>
   <div class="tablewrap"><table>
 <thead><tr><th>Estación</th><th>Conector</th><th class="n">Potencia</th><th class="n">Ver</th></tr></thead>
 <tbody>
@@ -332,13 +340,13 @@ ${near.map((o) => `    <li><a href="/cargadores/${o.slug}/">${esc(o.name)} · ${
 function evIndexPage() {
   const fast = ev.filter((s) => maxKw(s) >= FAST_KW).length, p = plugs(ev);
   const body = `  <h1>Cargadores para autos eléctricos en México, por ciudad</h1>
-  <p class="lead">${ev.length.toLocaleString('en-US')} estaciones de carga públicas en todo el país. Elige tu ciudad para ver dónde están, qué conector tienen y qué potencia dan.</p>
+  <p class="lead">${ev.length.toLocaleString('en-US')} electrolineras, o estaciones de carga públicas, en todo el país. Elige tu ciudad para ver dónde están, qué conector tienen y qué potencia dan.</p>
   <div class="stats">
     <div class="stat"><span>Estaciones de carga en México</span><b>${ev.length.toLocaleString('en-US')}</b><span>${p.reduce((s, [, n]) => s + n, 0).toLocaleString('en-US')} conectores</span></div>
     <div class="stat"><span>Con carga rápida</span><b>${fast}</b><span>${FAST_KW} kW o más</span></div>
     <div class="stat"><span>Conector más común</span><b>${CONNECTOR[p[0][0]]}</b><span>${p[0][1].toLocaleString('en-US')} conectores${p[1] ? `, luego ${CONNECTOR[p[1][0]]} (${p[1][1].toLocaleString('en-US')})` : ''}</span></div>
   </div>
-  <h2>Estaciones de carga por ciudad</h2>
+  <h2>Electrolineras y estaciones de carga por ciudad</h2>
   <div class="tablewrap"><table>
 <thead><tr><th>Ciudad</th><th class="n">Estaciones</th><th class="n">Carga rápida</th><th class="n">Más potente</th></tr></thead>
 <tbody>
@@ -347,7 +355,7 @@ ${[...evLive].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((c) => `<tr
   return page({
     ev: true, path: '/cargadores/', body,
     title: `Cargadores para autos eléctricos en México: ${ev.length.toLocaleString('en-US')} estaciones por ciudad`,
-    description: `Dónde cargar un auto eléctrico en México: ${ev.length.toLocaleString('en-US')} estaciones de carga públicas en ${evLive.length} ciudades, ${fast} de carga rápida, con conector, potencia en kW y mapa.`,
+    description: `Dónde cargar un auto eléctrico en México: ${ev.length.toLocaleString('en-US')} electrolineras y estaciones de carga públicas en ${evLive.length} ciudades, ${fast} de carga rápida, con conector, potencia en kW y mapa.`,
     crumbs: [['Gasolana', '/'], ['Cargadores', '/cargadores/']],
   });
 }
