@@ -291,6 +291,7 @@ $('signout').addEventListener('click', async () => {
 // ---------- data ----------
 let stats = null;
 let site = null; // visits to gasolana.com.mx (0081); null if the function is missing
+let places = null; // people by state (0114); null if the function is missing
 let store = {};
 let period = 30;
 let landed = false; // a load just finished: the store numbers count up once
@@ -307,10 +308,11 @@ async function load() {
   skeleton();
   try {
     // Store totals come from their own function; without it the page still works.
-    [stats, store, site] = await Promise.all([
+    [stats, store, site, places] = await Promise.all([
       post('/rest/v1/rpc/admin_stats', {}, token),
       post('/rest/v1/rpc/admin_store', {}, token).catch(() => ({})),
       post('/rest/v1/rpc/admin_site', {}, token).catch(() => null),
+      post('/rest/v1/rpc/admin_states', {}, token).catch(() => null),
     ]);
   } catch (e) {
     if (e.status === 401) { session.clear(); return gate('email', 'La sesión venció. Entra de nuevo.'); }
@@ -546,11 +548,40 @@ function render() {
         : 'El contador empieza con la primera visita al sitio.')));
   }
 
+  // Where people are: the point their price alerts watch, counted by state.
+  // It is the only location the app keeps, so whoever never turned alerts on
+  // is not on this list. Not tied to the period: the point has no history.
+  const where = [];
+  if (places) {
+    const placed = sum(places.states.map((r) => r[1])), top = places.states[0]?.[1] || 1;
+    const inState = (...names) => sum(places.states.filter((r) => names.includes(r[0])).map((r) => r[1]));
+    const share = (v) => `${fmt(v)} · ${pct(v, placed)}`;
+    const valley = inState('Ciudad de México', 'Estado de México'), hidalgo = inState('Hidalgo');
+    where.push(el('h2', {}, 'Dónde nos usan'), el('div', { className: 'card half' },
+      el('div', { className: 'chead' }, el('div', {}, el('h3', {}, 'Personas por estado'), el('p', {}, 'Desde el inicio · de más a menos'))),
+      placed ? el('table', {},
+        el('thead', {}, el('tr', {}, el('th', {}, 'Estado'), el('th', { className: 'n' }, 'Personas'), el('th', { className: 'n' }, 'Nuevas en 30 días'), el('th', { className: 'n' }, 'Del total'))),
+        el('tbody', {}, ...places.states.map(([name, people, , recent]) => el('tr', {}, el('td', {}, name), el('td', { className: 'n' }, fmt(people)), el('td', { className: 'n' }, recent ? fmt(recent) : '–'),
+          el('td', { className: 'n' }, pct(people, placed), el('span', { className: 'meter' }, el('i', { style: `width:${(people / top) * 100}%` })))))))
+        : el('div', { className: 'empty', style: 'height:120px' }, 'Todavía nadie ha activado sus alertas')),
+      el('div', { className: 'card half' },
+        el('div', { className: 'chead' }, el('div', {}, el('h3', {}, 'Resumen de ubicación'), el('p', {}, 'Personas con alertas de precio activas'))),
+        el('dl', {},
+          ...row('Personas ubicadas en México', fmt(placed)),
+          ...row('Estados con al menos una persona', `${fmt(places.states.length)} de 32`),
+          ...row('Valle de México · CDMX y Estado de México', placed ? share(valley) : '–'),
+          ...row('Hidalgo', placed ? share(hidalgo) : '–'),
+          ...row('Resto del país', placed ? share(placed - valley - hidalgo) : '–'),
+          ...row('Fuera de México', fmt(places.abroad)),
+          ...row('Cuentas sin alertas · no sabemos dónde están', fmt(places.accounts - places.located_accounts))),
+        el('div', { className: 'note' }, 'La ubicación es el punto que vigilan las alertas de precio de cada persona, no dónde abre la app: es lo único que la app guarda. Quien nunca activó alertas no aparece en la lista.')));
+  }
+
   const grid = $('grid');
   grid.textContent = '';
   grid.removeAttribute('aria-busy');
   $('health').hidden = false;
-  grid.append(...stores, hero, tiles, ...web, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
+  grid.append(...stores, hero, tiles, ...web, el('h2', {}, 'Dispositivos'), cards[0], cards[1], el('h2', {}, 'Cuentas y comunidad'), cards[2], cards[3], ...where, el('h2', {}, 'Notificaciones y totales'), pushCard, totals);
   cards.forEach((c) => c.draw());
   if (landed) counts.forEach(([node, to]) => countUp(node, to));
   landed = false;
