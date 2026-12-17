@@ -450,6 +450,9 @@ fetch('${API}contingency_current', { method: 'POST', headers: { apikey: '${KEY}'
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 for (const f of STATIC) await cp(f, `${OUT}/${f}`, { recursive: true });
+// December wears the app's Santa hat. The site rebuilds every morning, so the
+// plain icon comes back on January 1 with nothing to undo.
+if (mxDay().getUTCMonth() === 11) await cp('img/icon-navidad.png', `${OUT}/img/icon.png`);
 await mkdir(`${OUT}/precio-gasolina`, { recursive: true });
 await writeFile(`${OUT}/precio-gasolina/index.html`, indexPage());
 for (const c of live) {
