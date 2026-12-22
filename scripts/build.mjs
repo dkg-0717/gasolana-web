@@ -25,6 +25,11 @@ const CONNECTOR = { j1772: 'J1772', tesla: 'Tesla', ccs1: 'CCS1', ccs2: 'CCS2', 
 const FAST_KW = 40;
 const MIN_CHARGERS = 3; // fewer than this is not worth a page of its own
 const NAMES = 'scripts/names.json';
+// Trial since 2026-12-22: only these price pages carry PROFECO totals, price
+// changes and brand averages. The other cities stay as they were, to compare
+// in Search Console before extending it (search traffic fell on Dec 8).
+const TRIAL = ['pachuca', 'puebla', 'torreon', 'guadalajara', 'veracruz'];
+const SPANS = [30, 60, 90]; // days
 
 const money = (n) => '$' + Number(n).toFixed(2);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -40,6 +45,7 @@ assert.ok(Math.abs(km(CITIES[0], CITIES[1]) - 461) < 15, 'CDMX to Guadalajara is
 const home = await readFile('index.html', 'utf8');
 // The public key the pages already ship; read from one of them, not copied here.
 const KEY = (await readFile('admin.html', 'utf8')).match(/const KEY = '([^']+)'/)[1];
+const CONTACT = home.match(/mailto:([^"?]+)/)[1];
 const STORES = home.match(/<div class="stores">[\s\S]*?<\/a>\s*<\/div>/)[0];
 
 async function rpc(name, body) {
@@ -74,11 +80,92 @@ async function loadEv() {
   }
 }
 
+// Every row of a public table for these stations.
+async function rowsFor(table, select, ids, filter = '') {
+  const all = [];
+  for (let i = 0; i < ids.length; i += 80) {
+    for (let from = 0; ; from += 1000) {
+      const url = `${REST}${table}?select=${select}&station_id=in.(${ids.slice(i, i + 80).join(',')})${filter}`;
+      const got = await getRows(url, from);
+      all.push(...got);
+      if (got.length < 1000) break;
+    }
+  }
+  return all;
+}
+async function getRows(url, from) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, Range: `${from}-${from + 999}` }, signal: AbortSignal.timeout(20000) });
+      if (!res.ok) throw new Error(`${url.slice(REST.length, REST.length + 40)} ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      if (attempt === 3) throw e;
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+    }
+  }
+}
+
+const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+const median = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
+// Same 15% band as web_city_prices: a typo in the feed, or its correction, is
+// not a price change.
+const inBand = (v) => { const m = median(v); return (x) => Math.abs(x - m) <= m * 0.15; };
+
+// How the average moved. history holds only the changes, so the price on a past
+// day is the last change before it. A station with none that old is left out:
+// what it charged then is unknown.
+function priceChange(now, history, at) {
+  const old = {};
+  for (const h of history) if (Date.parse(h.recorded_at) <= at) old[h.station_id] = Number(h.price);
+  const pairs = Object.keys(old).filter((id) => id in now).map((id) => [old[id], now[id]]);
+  if (pairs.length < 10) return null;
+  const a = inBand(pairs.map((p) => p[0])), b = inBand(pairs.map((p) => p[1]));
+  const ok = pairs.filter((p) => a(p[0]) && b(p[1]));
+  return { diff: mean(ok.map((p) => p[1] - p[0])), n: ok.length, moved: ok.filter((p) => p[0] !== p[1]).length };
+}
+{
+  const ids = [...Array(12).keys()].map(String), now = Object.fromEntries(ids.map((i) => [i, 24]));
+  const history = ids.flatMap((i) => [{ station_id: i, price: 23, recorded_at: '2026-01-01' }, { station_id: i, price: 24, recorded_at: '2026-03-01' }]);
+  assert.deepEqual(priceChange(now, history, Date.parse('2026-02-01')), { diff: 1, n: 12, moved: 12 });
+  assert.equal(priceChange(now, history, Date.parse('2026-03-02')).diff, 0);
+  assert.equal(priceChange(now, history, Date.parse('2025-12-01')), null, 'unknown past prices are not guessed');
+}
+
+async function loadExtra(c) {
+  const dLat = c.km / 110.5, dLng = c.km / (111.3 * Math.cos(c.lat * Math.PI / 180));
+  const box = await getRows(`${REST}stations?select=id,brand,lat,lng&closed_at=is.null&lat=gte.${c.lat - dLat}&lat=lte.${c.lat + dLat}&lng=gte.${c.lng - dLng}&lng=lte.${c.lng + dLng}&order=id`, 0);
+  assert.ok(box.length < 1000, `${c.slug}: more stations than one answer holds`);
+  const near = box.filter((s) => km(c, s) <= c.km), ids = near.map((s) => s.id);
+  const since = new Date(Date.now() - 3 * 864e5).toISOString();
+  const [prices, seals, history] = await Promise.all([
+    rowsFor('prices', 'station_id,fuel_type,price', ids, `&source=eq.official&verified_at=gt.${since}&order=station_id,fuel_type`),
+    rowsFor('station_profeco', 'station_id,status,last_acta', ids, '&order=station_id'),
+    rowsFor('price_history', 'id,station_id,fuel_type,price,recorded_at', ids, '&source=eq.official&order=id'),
+  ]);
+  const selling = new Set(prices.map((p) => p.station_id));
+  const checked = seals.filter((s) => selling.has(s.station_id));
+  const count = (st) => checked.filter((s) => s.status === st).length;
+  const changes = {};
+  for (const [k] of FUELS) {
+    const now = Object.fromEntries(prices.filter((p) => p.fuel_type === k).map((p) => [p.station_id, Number(p.price)]));
+    const h = history.filter((x) => x.fuel_type === k);
+    changes[k] = SPANS.map((d) => priceChange(now, h, Date.now() - d * 864e5));
+  }
+  const magna = prices.filter((p) => p.fuel_type === 'regular').map((p) => ({ brand: near.find((s) => s.id === p.station_id).brand, price: Number(p.price) }));
+  const ok = inBand(magna.map((p) => p.price)), byBrand = {};
+  for (const p of magna) if (p.brand && ok(p.price)) (byBrand[p.brand] ??= []).push(p.price);
+  const brands = Object.entries(byBrand).filter(([, v]) => v.length >= 3).map(([name, v]) => ({ name, n: v.length, avg: mean(v) })).sort((a, b) => a.avg - b.avg);
+  return { seals: { n: checked.length, green: count('green'), yellow: count('yellow'), red: count('red'), last: checked.map((s) => s.last_acta).sort().at(-1) }, changes, brands };
+}
+
 async function load() {
   if (process.env.FIXTURE) return JSON.parse(await readFile(process.env.FIXTURE, 'utf8'));
   const ev = await loadEv();
   const cities = {};
   for (const c of CITIES) cities[c.slug] = await rpc('web_city_prices', { p_lat: c.lat, p_lng: c.lng, p_km: c.km });
+  const extra = {};
+  for (const c of CITIES.filter((c) => TRIAL.includes(c.slug))) extra[c.slug] = await loadExtra(c);
   // Short names are cached in names.json: the database function takes about
   // 100 ms a name and the public role is cut at 3 s, so asking for a thousand
   // of them every day is slow and fragile. Only ids not seen before are asked,
@@ -93,10 +180,11 @@ async function load() {
     console.log(`asked for ${ids.length} new station names`);
     await writeFile(NAMES, JSON.stringify(names, null, 0).replace(/","/g, '",\n"') + '\n');
   }
-  return { cities, names, ev };
+  return { cities, names, ev, extra };
 }
 
-const { cities: answers, names, ev = [] } = await load();
+assert.ok(TRIAL.every((t) => CITIES.some((c) => c.slug === t)), 'a trial city does not exist');
+const { cities: answers, names, ev = [], extra = {} } = await load();
 const live = CITIES.map((c) => ({ ...c, d: answers[c.slug] }))
   .filter((c) => c.d && c.d.stations >= 5 && c.d.fuels.regular && c.d.cheapest.regular?.length);
 // A site with most cities missing means the data is broken: fail, and the
@@ -244,6 +332,65 @@ const table = (list) => `<div class="tablewrap"><table>
 ${rows(list)}
 </tbody></table></div>`;
 
+const monthYear = (iso) => new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
+const cents = (x) => (Math.abs(x) < 0.005 ? 'igual' : `${x > 0 ? '+' : '−'}${money(Math.abs(x))}`);
+
+function extraSections(c) {
+  const x = extra[c.slug];
+  if (!x) return '';
+  const { seals: s, changes, brands } = x, name = esc(c.name), m = changes.regular[0];
+  const fuels = FUELS.filter(([k]) => changes[k].some(Boolean));
+  const word = m && (Math.abs(m.diff) < 0.005 ? 'se mantuvo igual' : `${m.diff > 0 ? 'subió' : 'bajó'} ${money(Math.abs(m.diff))} por litro`);
+  const out = [];
+  if (m) out.push(`  <h2>¿Subió o bajó la gasolina en ${name}?</h2>
+  <p>En los últimos ${SPANS[0]} días la Magna ${word} en promedio. De ${m.n} gasolineras comparadas, ${m.moved} ${m.moved === 1 ? 'tiene' : 'tienen'} hoy un precio distinto al de hace un mes.</p>
+  <div class="tablewrap"><table>
+<thead><tr><th>Cambio por litro</th>${SPANS.map((d) => `<th class="n">${d} días</th>`).join('')}</tr></thead>
+<tbody>
+${fuels.map(([k, n]) => `<tr><td>${n}</td>${changes[k].map((v) => `<td class="n">${v ? cents(v.diff) : '–'}</td>`).join('')}</tr>`).join('\n')}
+</tbody></table></div>`);
+  if (brands.length >= 2) out.push(`  <h2>¿Qué marca vende la Magna más barata en ${name}?</h2>
+  <p>${brands.at(-1).avg - brands[0].avg < 0.02 ? 'Hoy no hay diferencia entre marcas: todas tienen casi el mismo promedio.' : `Hoy ${esc(brands[0].name)} tiene el promedio más bajo, ${money(brands[0].avg)}, y ${esc(brands.at(-1).name)} el más alto, ${money(brands.at(-1).avg)}.`} Solo cuentan las marcas con tres gasolineras o más.</p>
+  <div class="tablewrap"><table>
+<thead><tr><th>Marca</th><th class="n">Gasolineras</th><th class="n">Magna, promedio</th></tr></thead>
+<tbody>
+${brands.map((b) => `<tr><td>${esc(b.name)}</td><td class="n">${b.n}</td><td class="n">${money(b.avg)}</td></tr>`).join('\n')}
+</tbody></table></div>`);
+  if (s.n >= 10) out.push(`  <h2>¿Dan litros de a litro en ${name}?</h2>
+  <p>PROFECO revisa las bombas y publica el resultado. De las ${c.d.stations} gasolineras de ${name}, encontramos verificaciones de ${s.n}; la más reciente es de ${monthYear(s.last)}.</p>
+  <div class="stats">
+    <div class="stat"><span>Sin faltante medido</span><b>${s.green}</b><span>en ninguna de sus verificaciones</span></div>
+    <div class="stat"><span>Con faltante antiguo</span><b>${s.yellow}</b><span>de hace más de tres años</span></div>
+    <div class="stat"><span>Con faltante reciente</span><b>${s.red}</b><span>en los últimos tres años</span></div>
+  </div>
+  <p>El dato habla del día de la verificación, no de hoy. En la app puedes ver el resultado de cada gasolinera. <a href="/acerca/">Cómo hacemos estas cuentas</a>.</p>`);
+  return '\n' + out.join('\n');
+}
+
+function aboutPage() {
+  const body = `  <h1>Qué es Gasolana y de dónde salen los datos</h1>
+  <p class="lead">Gasolana es una app independiente hecha en México para encontrar la gasolina más barata cerca de ti.</p>
+  <h2>Precios</h2>
+  <p>Las gasolineras reportan sus precios a la <a href="https://www.cne.gob.mx/ConsultaPrecios/Index.html" rel="noopener">Comisión Nacional de Energía (CNE)</a>. La app consulta ese reporte cada 6 horas y las páginas de este sitio se arman una vez al día. En la app, quien está en la gasolinera puede corregir un precio que no coincide con la bomba; este sitio solo usa los oficiales.</p>
+  <p>Dejamos fuera los precios que casi seguro son un error de captura: los que se alejan más de 15 % del precio típico de su ciudad, salvo que varias gasolineras coincidan.</p>
+  <h2>Cambios de precio</h2>
+  <p>Guardamos cada cambio desde agosto de 2026. Para saber si la gasolina subió, comparamos las mismas gasolineras hoy y en la fecha anterior, y sacamos el promedio de la diferencia. Si no sabemos qué precio tenía una gasolinera en esa fecha, no la contamos.</p>
+  <h2>Litros de a litro</h2>
+  <p>Usamos las verificaciones publicadas por <a href="https://combustibles.profeco.gob.mx/" rel="noopener">PROFECO</a> y las unimos con cada gasolinera por su ubicación. Contamos como faltante solo lo que PROFECO midió en la bomba, no las faltas administrativas. No todas las gasolineras tienen verificación, y el resultado describe el día en que se hizo.</p>
+  <h2>Cargadores para autos eléctricos</h2>
+  <p>La ubicación, los conectores y la potencia vienen del padrón público de la Comisión Federal de Electricidad (CFE).</p>
+  <h2>Quién la hace y cómo se sostiene</h2>
+  <p>Gasolana no pertenece a ninguna gasolinera ni al gobierno. Se sostiene con anuncios y con la suscripción Gasolana Pro. Ninguna gasolinera paga por aparecer primero.</p>
+  <p>¿Viste un dato equivocado? Escríbenos a <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`;
+  return page({
+    path: '/acerca/', body,
+    title: 'Qué es Gasolana y de dónde salen sus datos',
+    description: 'Cómo obtiene Gasolana los precios de la gasolina, cómo calcula si subieron o bajaron, y de dónde salen las verificaciones de PROFECO y los cargadores eléctricos.',
+    crumbs: [['Gasolana', '/'], ['Acerca de', '/acerca/']],
+    fine: 'Gasolana es una aplicación independiente: no está afiliada a la CNE, a PROFECO, a la CFE ni a ninguna entidad del Gobierno de México.',
+  });
+}
+
 function cityPage(c) {
   const f = c.d.fuels, m = f.regular, gap = m.max - m.min;
   const rank = byMagna.indexOf(c) + 1;
@@ -263,7 +410,7 @@ ${FUELS.filter(([k]) => f[k]).map(([k, n]) => `    <div class="stat"><span>${n} 
   <h2>Las ${c.d.cheapest.regular.length} gasolineras con la Magna más barata en ${esc(c.name)}</h2>
   ${table(c.d.cheapest.regular)}
 ${others.map(([k, n]) => `  <h2>${n} más barata en ${esc(c.name)}</h2>
-  ${table(c.d.cheapest[k])}`).join('\n')}
+  ${table(c.d.cheapest[k])}`).join('\n')}${extraSections(c)}
   <h2>Precio de la gasolina en ciudades cercanas</h2>
   <ul class="links">
 ${near.map((o) => `    <li><a href="/precio-gasolina/${o.slug}/">${esc(o.name)} · ${money(o.d.fuels.regular.avg)}</a></li>`).join('\n')}
@@ -465,12 +612,16 @@ for (const c of evLive) {
   await mkdir(`${OUT}/cargadores/${c.slug}`, { recursive: true });
   await writeFile(`${OUT}/cargadores/${c.slug}/index.html`, evCityPage(c));
 }
+await mkdir(`${OUT}/acerca`, { recursive: true });
+await writeFile(`${OUT}/acerca/index.html`, aboutPage());
 await mkdir(`${OUT}/hoy-no-circula`, { recursive: true });
 await writeFile(`${OUT}/hoy-no-circula/index.html`, hncPage());
-const urls = ['/', '/hoy-no-circula/', '/precio-gasolina/', ...live.map((c) => `/precio-gasolina/${c.slug}/`), '/cargadores/', ...evLive.map((c) => `/cargadores/${c.slug}/`), '/privacidad.html'];
+const urls = ['/', '/hoy-no-circula/', '/precio-gasolina/', ...live.map((c) => `/precio-gasolina/${c.slug}/`), '/cargadores/', ...evLive.map((c) => `/cargadores/${c.slug}/`), '/acerca/', '/privacidad.html'];
+// Only pages that do change every day carry a date: Google ignores lastmod on
+// sites where it is not true.
 await writeFile(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${ORIGIN}${u}</loc><lastmod>${dateIso}</lastmod></url>`).join('\n')}
+${urls.map((u) => `  <url><loc>${ORIGIN}${u}</loc>${/^\/(precio-gasolina|hoy-no-circula)\//.test(u) ? `<lastmod>${dateIso}</lastmod>` : ''}</url>`).join('\n')}
 </urlset>
 `);
 console.log(`built ${live.length} price pages (prices of ${dateIso}) and ${evLive.length} charger pages`);
